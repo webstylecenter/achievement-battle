@@ -1,4 +1,5 @@
 /.env
+/.env.console
 /var/cache/*
 !/var/cache/.gitkeep
 /vendor/
