@@ -88,6 +88,17 @@ test('PlayStation Online ID lookup requires an exact match', async () => {
     await assert.rejects(() => resolvePsnOnlineId(psn, {}, 'unknown'), /Cannot resolve PSN/);
 });
 
+test('PlayStation uses the authenticated account for Online ID me without searching', async () => {
+    const psn = {
+        makeUniversalSearch: () => {
+            throw new Error('Search must not run for me.');
+        },
+    };
+
+    assert.equal(await resolvePsnOnlineId(psn, {}, 'me'), 'me');
+    assert.equal(await resolvePsnOnlineId(psn, {}, 'ME'), 'me');
+});
+
 test('Xbox gamertag lookup rejects fuzzy matches', async () => {
     const request = async () => ({
         ok: true,
