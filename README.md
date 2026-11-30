@@ -228,7 +228,7 @@ XBOX_FLORIAN_GAMERTAG=
 For PlayStation:
 1. Sign in to your **own** PlayStation account at [playstation.com](https://www.playstation.com/).
 2. In that same browser, open [Sony's NPSSO cookie endpoint](https://ca.account.sony.com/api/v1/ssocookie) and put the returned **NPSSO** in `.env`. **This is password-equivalent: never commit it, post it in issues, share it in chat or expose it in the browser.**
-3. Set `PSN_PETER_ONLINE_ID` and `PSN_FLORIAN_ONLINE_ID` to your PSN names. The importer resolves them through `makeUniversalSearch` using an **exact name match**. Alternatively use `PSN_*_ACCOUNT_ID` with a numeric ID, or `me` for whichever player is the authenticated account. Private trophy lists require that player's authorization or a privacy-setting change.
+3. Set `PSN_PETER_ONLINE_ID` and `PSN_FLORIAN_ONLINE_ID` to your PSN names. The importer resolves them through `makeUniversalSearch` using an **exact name match**. Alternatively use `PSN_*_ACCOUNT_ID` with a numeric ID, or `me` for whichever player is the authenticated account. The value `me` also works in `PSN_*_ONLINE_ID` and bypasses the Online ID search. Private trophy lists require that player's authorization or a privacy-setting change.
 4. The importer exchanges NPSSO for an access/refresh token and saves the **refresh token** privately in `var/import/psn-tokens.json` (mode 0600). After a successful first import, you can remove `PSN_NPSSO` from `.env`. When the refresh token expires, repeat authentication with your own NPSSO.
 
 For Xbox:
