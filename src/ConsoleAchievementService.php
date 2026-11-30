@@ -7,6 +7,7 @@ namespace AchievementBattle;
 use DateTimeImmutable;
 use DateTimeZone;
 use JsonException;
+use RuntimeException;
 use Throwable;
 
 final class ConsoleAchievementService
@@ -125,11 +126,14 @@ final class ConsoleAchievementService
             return [];
         }
 
-        $contents = file_get_contents($path);
+        if (!is_readable($path)) {
+            throw new RuntimeException('Console achievements import is not readable by PHP. Check var/import permissions.');
+        }
+
+        $contents = @file_get_contents($path);
 
         if (!is_string($contents)) {
-            error_log('Unable to read console achievement import.');
-            return [];
+            throw new RuntimeException('Unable to read console achievements import.');
         }
 
         try {
