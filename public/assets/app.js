@@ -42,7 +42,14 @@ triggerVersusIntro();
 
 fetch('/api.php', { cache: 'no-store' })
     .then(async (response) => {
-        const data = await response.json();
+        const body = await response.text();
+        let data;
+
+        try {
+            data = JSON.parse(body);
+        } catch {
+            throw new Error('The API returned invalid JSON. Check the PHP error logs.');
+        }
 
         if (!response.ok) {
             throw new Error(data.hint ? `${data.error} ${data.hint}` : data.error);
