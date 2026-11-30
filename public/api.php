@@ -7,6 +7,9 @@ use AchievementBattle\ConsoleAchievementService;
 use AchievementBattle\BattleApplicationService;
 use AchievementBattle\MonthlyBattleService;
 
+// HTML-formatted PHP warnings would corrupt the JSON response; log them instead.
+ini_set('display_errors', '0');
+
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
