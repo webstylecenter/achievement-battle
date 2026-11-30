@@ -174,6 +174,10 @@ export function psnGame(title, trophies, earned, accountId = '') {
 }
 
 export async function resolvePsnOnlineId(psn, authorization, onlineId) {
+    if (onlineId.toLowerCase() === 'me') {
+        return 'me';
+    }
+
     const response = await psn.makeUniversalSearch(authorization, onlineId, 'SocialAllAccounts');
     const results = (response.domainResponses ?? []).flatMap((domain) => domain.results ?? []);
     const match = results.find((result) => (
