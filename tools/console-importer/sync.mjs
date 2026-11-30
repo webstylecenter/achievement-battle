@@ -47,13 +47,14 @@ async function readJson(path, fallback) {
     }
 }
 
-async function writePrivateJson(path, data) {
-    await mkdir(dirname(path), { recursive: true, mode: 0o700 });
+export async function writePrivateJson(path, data, mode = 0o600) {
+    await mkdir(dirname(path), { recursive: true, mode: 0o750 });
     const temporary = path + '.' + randomBytes(8).toString('hex') + '.tmp';
-    const handle = await open(temporary, 'wx', 0o600);
+    const handle = await open(temporary, 'wx', mode);
 
     try {
         await handle.writeFile(JSON.stringify(data, null, 2) + '\n');
+        await handle.chmod(mode);
     } finally {
         await handle.close();
     }
@@ -458,7 +459,7 @@ export async function sync(importPsnAccount = importPsn, importXboxAccount = imp
         }
     }
 
-    await writePrivateJson(outputPath, next);
+    await writePrivateJson(outputPath, next, 0o640);
     console.log('Console import saved. The dashboard will use it on the next request.');
 }
 
