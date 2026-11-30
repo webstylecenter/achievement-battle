@@ -205,11 +205,11 @@ Install Node.js **20.6 or newer**, then from the repository root:
 ```bash
 npm install --prefix tools/console-importer
 mkdir -p var/import
-chmod 700 var/import
-chmod 600 .env
+cp .env.console.example .env.console
+chmod 600 .env.console
 ```
 
-Add the relevant values from `.env.example` to your private `.env` file:
+Add the relevant values from `.env.console.example` to `.env.console`. Keep your Steam settings in `.env` and **move** any existing `PSN_*`, `OPENXBL_API_KEY` and `XBOX_*` entries out of `.env`:
 
 ```dotenv
 # Use a signed-in PSN account whose trophy permissions allow viewing both players.
@@ -227,12 +227,12 @@ XBOX_FLORIAN_GAMERTAG=
 
 For PlayStation:
 1. Sign in to your **own** PlayStation account at [playstation.com](https://www.playstation.com/).
-2. In that same browser, open [Sony's NPSSO cookie endpoint](https://ca.account.sony.com/api/v1/ssocookie) and put the returned **NPSSO** in `.env`. **This is password-equivalent: never commit it, post it in issues, share it in chat or expose it in the browser.**
+2. In that same browser, open [Sony's NPSSO cookie endpoint](https://ca.account.sony.com/api/v1/ssocookie) and put the returned **NPSSO** in `.env.console`. **This is password-equivalent: never commit it, post it in issues, share it in chat or expose it in the browser.**
 3. Set `PSN_PETER_ONLINE_ID` and `PSN_FLORIAN_ONLINE_ID` to your PSN names. The importer resolves them through `makeUniversalSearch` using an **exact name match**. Alternatively use `PSN_*_ACCOUNT_ID` with a numeric ID, or `me` for whichever player is the authenticated account. The value `me` also works in `PSN_*_ONLINE_ID` and bypasses the Online ID search. Private trophy lists require that player's authorization or a privacy-setting change.
-4. The importer exchanges NPSSO for an access/refresh token and saves the **refresh token** privately in `var/import/psn-tokens.json` (mode 0600). After a successful first import, you can remove `PSN_NPSSO` from `.env`. When the refresh token expires, repeat authentication with your own NPSSO.
+4. The importer exchanges NPSSO for an access/refresh token and saves the **refresh token** privately in `var/import/psn-tokens.json` (mode 0600). After a successful first import, you can remove `PSN_NPSSO` from `.env.console`. When the refresh token expires, repeat authentication with your own NPSSO.
 
 For Xbox:
-1. Sign in to [OpenXBL](https://xbl.io/), obtain your own API key and store it as `OPENXBL_API_KEY` in `.env`.
+1. Sign in to [OpenXBL](https://xbl.io/), obtain your own API key and store it as `OPENXBL_API_KEY` in `.env.console`.
 2. Set `XBOX_PETER_GAMERTAG` and `XBOX_FLORIAN_GAMERTAG` to your Xbox names. The importer uses OpenXBL search and accepts **only an exact gamertag match**. Alternatively configure numeric `XBOX_PETER_XUID` and `XBOX_FLORIAN_XUID`.
 3. Ensure OpenXBL can access their achievements. Check rate limits and data-sharing/privacy settings.
 
@@ -241,20 +241,50 @@ If both an ID and a name are configured for one account, the ID takes precedence
 Run manually from the project root (requires Node.js 20.6+ for `--env-file`):
 
 ```bash
-node --env-file=.env tools/console-importer/sync.mjs
+node --env-file=.env.console tools/console-importer/sync.mjs
 ```
+
+### Permissions on Ubuntu (one-time setup)
+
+The console importer and PHP typically run as different Unix users. Configure a **shared read-only group** for the PHP process without exposing console credentials. The example below assumes the console importer runs as `peter` and PHP-FPM/Apache as `www-data`. Confirm the PHP worker user before applying these commands:
+
+```bash
+cd /home/peter/domains/achievement
+
+# .env must contain ONLY Steam settings, not PSN or OpenXBL credentials.
+sudo chgrp www-data .env
+chmod 640 .env
+
+# The importer writes as peter, and the PHP worker needs read-only access.
+sudo chgrp www-data var/import
+chmod 2750 var/import
+
+# Existing import files created by older versions were owner-only.
+sudo chgrp www-data var/import/console-achievements.json
+chmod 640 var/import/console-achievements.json
+
+# Credentials and refresh tokens remain owner-only.
+chmod 600 .env.console
+chmod 600 var/import/psn-tokens.json
+
+sudo -u www-data test -r var/import/console-achievements.json && echo "Import is readable by PHP"
+```
+
+The `2` in directory mode `2750` enables **setgid**, which ensures subsequent import files inherit the directory's `www-data` group. The importer writes achievement JSON with mode `0640` on each atomic update; it continues writing PSN refresh tokens with `0600`. Never grant the PHP user access to `.env.console` or `psn-tokens.json`.
+
+`public/api.php` now logs/suppresses HTML PHP warnings instead of corrupting JSON. If the site shows an API error, check the PHP/Apache logs and verify the actual PHP worker user. A 500 response can also have other causes, so inspect the server error rather than assuming it is always a permission issue.
 
 The importer fetches all PSN titles and trophy groups and follows OpenXBL v3 achievement pagination. For unchanged PSN titles it reuses earlier trophy details to avoid needless API calls. It saves results to `var/import/console-achievements.json` outside the public directory.
 
 - **Atomic update:** if an API call fails, the existing `console-achievements.json` remains intact. No partial score is published.
-- **No credential leak:** neither the web API nor its response exposes tokens. The refresh token and import JSON are in gitignored `var/import` with private file permissions.
+- **No credential leak:** neither the web API nor its response exposes tokens. The refresh token is owner-only (0600), while the imported achievement JSON is group-readable (0640) so PHP can display it without seeing the private console credentials.
 - **Old Xbox achievements:** achievements with no reliable unlock timestamp still count toward all-time totals. They are excluded from date-limited and monthly totals because their unlock month cannot be determined.
 - **Caching:** games that disappear from the API because of visibility changes may not appear in newly imported data; review account privacy settings if totals drop.
 - **No imported data:** the website continues showing Steam achievements and marks missing console sources instead of treating them as confirmed zeroes.
 
 ### Scheduled console import on Ubuntu
 
-The repository includes a separate systemd service and timer. Adjust the username/path/Node executable in `deploy/achievement-console-import.service` if they differ on your server:
+The repository includes a separate systemd service and timer. The service now reads **only** `.env.console`. Adjust the username/path/Node executable in `deploy/achievement-console-import.service` if they differ on your server:
 
 ```bash
 command -v node
