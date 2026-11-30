@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { psnGame, xboxGames, resolvePsnOnlineId, resolveXboxGamertag } from './sync.mjs';
+import { mkdtemp, stat, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { psnGame, xboxGames, resolvePsnOnlineId, resolveXboxGamertag, writePrivateJson } from './sync.mjs';
 
 test('PlayStation converts earned trophies with IDs, dates and rarity', () => {
     const title = {
@@ -112,4 +115,20 @@ test('Xbox gamertag lookup rejects fuzzy matches', async () => {
 
     assert.equal(await resolveXboxGamertag('player', 'test-key', request), '2533274792093123');
     await assert.rejects(() => resolveXboxGamertag('NoMatch', 'test-key', request), /exact XUID/);
+});
+
+test('console imports are group-readable but PSN tokens remain private', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'achievement-battle-import-'));
+
+    try {
+        const importPath = join(directory, 'import', 'console-achievements.json');
+        const tokenPath = join(directory, 'import', 'psn-tokens.json');
+        await writePrivateJson(importPath, { peter: {} }, 0o640);
+        await writePrivateJson(tokenPath, { refreshToken: 'example' });
+
+        assert.equal((await stat(importPath)).mode & 0o777, 0o640);
+        assert.equal((await stat(tokenPath)).mode & 0o777, 0o600);
+    } finally {
+        await rm(directory, { recursive: true, force: true });
+    }
 });
