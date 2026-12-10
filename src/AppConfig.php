@@ -28,6 +28,34 @@ final class AppConfig
         $this->env = $this->loadEnv($rootDirectory . '/.env');
     }
 
+    public function achievementPoints(): AchievementPoints
+    {
+        return new AchievementPoints(
+            basePoints: $this->scoreSetting('SCORE_BASE_POINTS', 10, 0, 1000000),
+            sizeThreshold: $this->scoreSetting('SCORE_SIZE_THRESHOLD', 30, 1, 1000000),
+            sizeExponent: $this->scoreSetting('SCORE_SIZE_EXPONENT', 1.5, 0, 10),
+            rarityWeight: $this->scoreSetting('SCORE_RARITY_WEIGHT', 1, 0, 100),
+            rarityFloor: $this->scoreSetting('SCORE_RARITY_FLOOR_PERCENT', 0.1, 0.000001, 100),
+            completionBonus: $this->scoreSetting('SCORE_COMPLETION_BONUS_PERCENT', 25, 0, 1000),
+            rarePercent: $this->scoreSetting('SCORE_RARE_THRESHOLD_PERCENT', 10, 0, 100),
+        );
+    }
+
+    private function scoreSetting(string $name, float $default, float $minimum, float $maximum): float
+    {
+        $raw = $this->envString($name);
+        if ($raw === '') {
+            return $default;
+        }
+
+        $value = filter_var($raw, FILTER_VALIDATE_FLOAT);
+        if (!is_float($value) || !is_finite($value) || $value < $minimum || $value > $maximum) {
+            throw new RuntimeException(sprintf('%s must be between %g and %g.', $name, $minimum, $maximum));
+        }
+
+        return $value;
+    }
+
     public function rootDirectory(): string
     {
         return $this->rootDirectory;
@@ -64,7 +92,9 @@ final class AppConfig
     }
 
     /**
-     * @return list<array{key: string, display_name: string, profile: string, profile_type: string, fighter_image: string}>
+     * @return list<array{
+     *     key: string, display_name: string, profile: string, profile_type: string, fighter_image: string
+     * }>
      */
     public function players(): array
     {
@@ -235,7 +265,7 @@ final class AppConfig
         $env = [];
 
         foreach ($values as $key => $value) {
-            if (is_string($value)) {
+            if (is_string($key) && is_string($value)) {
                 $env[$key] = trim($value, " \t\n\r\0\x0B\"'");
             }
         }

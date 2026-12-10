@@ -41,7 +41,11 @@ final class BattleApplicationService
     {
         $players = $snapshot['players'] ?? null;
 
-        if (!is_array($players) || count($players) !== 2) {
+        if (
+            ($snapshot['score_signature'] ?? null) !== $this->historical->points->signature()
+            || !is_array($players)
+            || count($players) !== 2
+        ) {
             return false;
         }
 

@@ -77,7 +77,7 @@ final class SteamApiClient
             );
         }
 
-        return array_values(array_filter($games, 'is_array'));
+        return array_values(array_filter(array_map(JsonRecord::from(...), $games), is_array(...)));
     }
 
     /** @return list<array<string, mixed>> */
@@ -94,12 +94,12 @@ final class SteamApiClient
             return [];
         }
 
-        return array_values(array_filter($games, 'is_array'));
+        return array_values(array_filter(array_map(JsonRecord::from(...), $games), is_array(...)));
     }
 
     /**
      * @param list<array{key: string, steam_id: string, app_id: int}> $requests
-     * @return array<string, array<string, mixed>|null>
+     * @return array<array-key, array<string, mixed>|null>
      */
     public function playerAchievementsBatch(array $requests): array
     {
@@ -125,21 +125,14 @@ final class SteamApiClient
         $urls = [];
 
         foreach ($appIds as $appId) {
-            $urls[(string) $appId] = sprintf(
+            $urls[$appId] = sprintf(
                 '%s/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/?gameid=%d&format=json',
                 self::BASE_URL,
                 $appId,
             );
         }
 
-        $responses = $this->multiGet($urls);
-        $result = [];
-
-        foreach ($responses as $appId => $response) {
-            $result[(int) $appId] = $response;
-        }
-
-        return $result;
+        return $this->multiGet($urls);
     }
 
     /**
@@ -189,7 +182,7 @@ final class SteamApiClient
             if (is_string($response) && $lastHttpCode < 400) {
                 $decoded = json_decode($response, true);
 
-                return is_array($decoded) ? $decoded : null;
+                return JsonRecord::from($decoded);
             }
 
             if (!$this->isRetryableHttpCode($lastHttpCode) || $attempt === $this->retryCount) {
@@ -209,8 +202,9 @@ final class SteamApiClient
     }
 
     /**
-     * @param array<string, string> $urls
-     * @return array<string, array<string, mixed>|null>
+     * @template TKey of array-key
+     * @param array<TKey, string> $urls
+     * @return array<TKey, array<string, mixed>|null>
      */
     private function multiGet(array $urls): array
     {
@@ -219,11 +213,10 @@ final class SteamApiClient
 
         for ($attempt = 1; $attempt <= $this->retryCount && $pending !== []; $attempt++) {
             $retry = [];
-            $chunks = array_chunk($pending, $this->concurrency, true);
+            $chunks = array_chunk($pending, max(1, $this->concurrency), true);
 
             foreach ($chunks as $chunkIndex => $chunk) {
                 $multiHandle = curl_multi_init();
-                /** @var array<string, CurlHandle> $handles */
                 $handles = [];
 
                 foreach ($chunk as $key => $url) {
@@ -248,7 +241,7 @@ final class SteamApiClient
                     $response = curl_multi_getcontent($handle);
                     $httpCode = (int) curl_getinfo($handle, CURLINFO_RESPONSE_CODE);
                     $decoded = is_string($response) && $httpCode < 400
-                        ? json_decode($response, true)
+                        ? JsonRecord::from(json_decode($response, true))
                         : null;
 
                     if (is_array($decoded)) {

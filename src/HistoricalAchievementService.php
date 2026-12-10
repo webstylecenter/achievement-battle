@@ -6,10 +6,13 @@ namespace AchievementBattle;
 
 final class HistoricalAchievementService
 {
+    public readonly AchievementPoints $points;
+
     public function __construct(
         private readonly AppConfig $config,
         private readonly CacheRepository $cache,
     ) {
+        $this->points = $config->achievementPoints();
     }
 
     /**
@@ -55,12 +58,13 @@ final class HistoricalAchievementService
         }
 
         $snapshot['players'] = $players;
+        $snapshot['score_signature'] = $this->points->signature();
 
         return $snapshot;
     }
 
     /**
-     * @param array<string, mixed> $competition
+     * @param array<array-key, mixed> $competition
      * @return array{
      *     battle: int,
      *     lifetime: int,
@@ -137,18 +141,18 @@ final class HistoricalAchievementService
 
                 $name = $achievement['api_name'] ?? null;
                 $percent = is_string($name) ? ($percentages[$name] ?? null) : null;
-                $rare += $percent !== null && $percent <= AchievementPoints::RARE_PERCENT ? 1 : 0;
+                $rare += $percent !== null && $percent <= $this->points->rarePercent ? 1 : 0;
 
                 if ($wholeGameCounts || $unlockTime >= $start) {
                     $battleUnlocks++;
-                    $gamePoints += AchievementPoints::forUnlock($total, $percent);
+                    $gamePoints += $this->points->forUnlock($total, $percent);
                 }
             }
 
             $battle += $wholeGameCounts ? $unlocked : $battleUnlocks;
             $completed = $isPerfect && ($wholeGameCounts || $battleUnlocks > 0);
             $battlePerfect += $completed ? 1 : 0;
-            $points += AchievementPoints::forGame($gamePoints, $completed);
+            $points += $this->points->forGame($gamePoints, $completed);
         }
 
         return [

@@ -45,7 +45,7 @@ final class CacheRepository
             return null;
         }
 
-        return is_array($decoded) ? $decoded : null;
+        return JsonRecord::from($decoded);
     }
 
     /** @param array<string, mixed> $data */

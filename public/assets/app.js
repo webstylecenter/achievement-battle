@@ -162,7 +162,7 @@ function renderBattle(data, skipAnimations = false) {
     renderMonthlyHistory(filteredMonthlyHistory(data), players);
     renderStats(players, competition);
     renderAchievementHistory(players);
-    renderAchievementScore(players);
+    renderAchievementScore(players, data.score_settings);
     renderRecent(players);
     if (sharedGamesSection !== null) {
         sharedGamesSection.hidden = currentPlatform === 'playstation';
@@ -171,7 +171,7 @@ function renderBattle(data, skipAnimations = false) {
     if (sharedGamesSection === null || !sharedGamesSection.hidden) {
         renderShared(players, data.shared_games ?? []);
     }
-    renderRare(players);
+    renderRare(players, data.score_settings.rare_percent);
     renderExcluded(data.excluded_games ?? []);
 
     if (data.generated_at) {
@@ -717,7 +717,7 @@ function sharedPlayer(player, stats, isWinner, total) {
     `;
 }
 
-function renderRare(players) {
+function renderRare(players, rarePercent) {
     const hasRarityData = players.some((player) => player.rare_count > 0 || (player.rare_achievements ?? []).length > 0);
 
     if (!hasRarityData) {
@@ -729,7 +729,7 @@ function renderRare(players) {
     rareAchievements.innerHTML = players.map((player) => `
         <article class="rare-column">
             <h3 class="panel-title rare-heading">${escapeHtml(player.name)}
-                <span title="Unlocked by 10% of players or fewer">${numberFormatter.format(player.rare_count)} rare</span>
+                <span title="Unlocked by ${Number(rarePercent)}% of players or fewer">${numberFormatter.format(player.rare_count)} rare</span>
             </h3>
             <div class="rare-list">
                 ${(player.rare_achievements ?? []).map((achievement) => `
@@ -798,7 +798,7 @@ function escapeAttribute(value) {
     return escapeHtml(value);
 }
 
-function renderAchievementScore([left, right]) {
+function renderAchievementScore([left, right], settings) {
     const share = battleLeftPercentage(left.battle_points, right.battle_points);
     const playerScore = (player, side) => `
         <div class="monthly-score monthly-score-${side}">
@@ -806,6 +806,8 @@ function renderAchievementScore([left, right]) {
             <strong>${numberFormatter.format(player.battle_points)}</strong>
         </div>`;
 
+    document.getElementById('score-explanation').textContent =
+        `Game size threshold: ${settings.size_threshold} achievements · Completion bonus: ${settings.completion_bonus}%`;
     document.getElementById('points-row').innerHTML = `
         ${playerScore(left, 'left')}
         <div class="monthly-track" aria-hidden="true">

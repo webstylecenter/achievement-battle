@@ -410,10 +410,13 @@ final class IncrementalBattleService
         curl_close($handle);
         $decoded = is_string($raw) ? json_decode($raw, true) : null;
 
-        return [$status, is_array($decoded) ? $decoded : null, $curlError];
+        return [$status, JsonRecord::from($decoded), $curlError];
     }
 
-    /** @param array<string, mixed>|null $response */
+    /**
+     * @param array<string, mixed>|null $response
+     * @return array{total: int, unlocked: int, achievements: list<array<string, mixed>>}|null
+     */
     private function normalizeAchievements(?array $response): ?array
     {
         $stats = is_array($response['playerstats'] ?? null) ? $response['playerstats'] : null;
@@ -622,7 +625,7 @@ final class IncrementalBattleService
             $data = is_array($cached) && is_array($cached['data'] ?? null) ? $cached['data'] : null;
             $total = is_array($data) ? ($this->int($data['total'] ?? null) ?? 0) : 0;
 
-            if ($total <= 0 || !is_array($data)) {
+            if ($total <= 0) {
                 continue;
             }
 
@@ -640,7 +643,8 @@ final class IncrementalBattleService
 
             $latestUnlock = 0;
 
-            foreach (($data['achievements'] ?? []) as $achievement) {
+            $achievements = $data['achievements'] ?? null;
+            foreach (is_array($achievements) ? $achievements : [] as $achievement) {
                 if (!is_array($achievement) || ($achievement['achieved'] ?? false) !== true) {
                     continue;
                 }
@@ -786,7 +790,10 @@ final class IncrementalBattleService
         return array_values($result);
     }
 
-    /** @param array<string, mixed> $game @return array<string, mixed> */
+    /**
+     * @param array<string, mixed> $game
+     * @return array<string, mixed>
+     */
     private function publicGame(int $appId, array $game): array
     {
         $icon = is_string($game['img_icon_url'] ?? null) ? $game['img_icon_url'] : '';
@@ -992,7 +999,7 @@ final class IncrementalBattleService
     /** @return array<string, mixed> */
     private function withCooldown(mixed $sync, int $until): array
     {
-        $result = is_array($sync) ? $sync : [];
+        $result = JsonRecord::from($sync) ?? [];
         $result['rate_limited'] = true;
         $result['rate_limited_until'] = $until;
 

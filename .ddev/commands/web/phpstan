@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+## Description: Run PHPStan using the project configuration
+## Usage: phpstan [options]
+cd /var/www/html || exit 1
+exec vendor/bin/phpstan analyse --memory-limit=512M "$@"

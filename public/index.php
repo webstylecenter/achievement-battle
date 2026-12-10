@@ -145,7 +145,7 @@
             <div class="monthly-battle">
                 <div class="monthly-battle-heading"><h2 id="score-title">Achievement score</h2></div>
                 <div class="monthly-battle-row" id="points-row"></div>
-                <p class="monthly-result">Rarer unlocks earn more points. Games with over 30 achievements earn fewer points per unlock. Completing a game adds 25% to its battle points.</p>
+                <p class="monthly-result" id="score-explanation"></p>
             </div>
         </section>
 

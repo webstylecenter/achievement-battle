@@ -12,8 +12,11 @@ use Throwable;
 
 final class ConsoleAchievementService
 {
+    private readonly AchievementPoints $points;
+
     public function __construct(private readonly AppConfig $config)
     {
+        $this->points = $config->achievementPoints();
     }
 
     /**
@@ -30,7 +33,8 @@ final class ConsoleAchievementService
 
         $import = $this->loadImport();
         $importModifiedAt = @filemtime($this->config->rootDirectory() . '/var/import/console-achievements.json');
-        $sync = is_array($import['_sync']['playstation'] ?? null) ? $import['_sync']['playstation'] : [];
+        $metadata = $import['_sync'] ?? null;
+        $sync = is_array($metadata) && is_array($metadata['playstation'] ?? null) ? $metadata['playstation'] : [];
         $lastSuccessTimes = [];
         $missingPlayers = [];
         $unknownSync = false;
@@ -93,6 +97,11 @@ final class ConsoleAchievementService
         }
 
         $snapshot['players'] = $players;
+        $snapshot['score_settings'] = [
+            'rare_percent' => $this->points->rarePercent,
+            'size_threshold' => $this->points->sizeThreshold,
+            'completion_bonus' => $this->points->completionBonus,
+        ];
         $history = is_array($snapshot['monthly_history'] ?? null) ? $snapshot['monthly_history'] : [];
         $snapshot['platform_monthly_histories'] = ['pc' => $history];
 
@@ -150,7 +159,9 @@ final class ConsoleAchievementService
         }
 
         if (!is_readable($path)) {
-            throw new RuntimeException('Console achievements import is not readable by PHP. Check var/import permissions.');
+            throw new RuntimeException(
+                'Console achievements import is not readable by PHP. Check var/import permissions.',
+            );
         }
 
         $contents = @file_get_contents($path);
@@ -182,7 +193,7 @@ final class ConsoleAchievementService
     }
 
     /**
-     * @param array<string, mixed> $player
+     * @param array<array-key, mixed> $player
      * @return array<string, mixed>
      */
     private function pcScore(array $player): array
@@ -322,11 +333,11 @@ final class ConsoleAchievementService
                     : null;
 
                 if ($countsForBattle && $total > 0) {
-                    $gamePoints += AchievementPoints::forUnlock($total, $percent);
+                    $gamePoints += $this->points->forUnlock($total, $percent);
                 }
 
                 if ($percent !== null) {
-                    $score['rare_count'] += $percent <= AchievementPoints::RARE_PERCENT ? 1 : 0;
+                    $score['rare_count'] += $percent <= $this->points->rarePercent ? 1 : 0;
                     $score['rare_achievements'][] = [
                         'game_name' => $gameName,
                         'game_image' => $image,
@@ -338,7 +349,7 @@ final class ConsoleAchievementService
                 }
             }
 
-            $score['battle_points'] += AchievementPoints::forGame($gamePoints, $total > 0 && $unlocked === $total);
+            $score['battle_points'] += $this->points->forGame($gamePoints, $total > 0 && $unlocked === $total);
 
             if ($total > 0 || $unlocked > 0) {
                 $score['games_with_achievements']++;
