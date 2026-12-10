@@ -26,9 +26,11 @@ const platformMenuNote = document.getElementById('platform-menu-note');
 const sharedGamesSection = document.getElementById('shared-games-section');
 let currentPlatform = 'all';
 let battleData = null;
+let historyObserver;
 let renderId = 0;
 
 const numberFormatter = new Intl.NumberFormat('nl-NL');
+const wholeNumber = new Intl.NumberFormat('nl-NL', { maximumFractionDigits: 0 });
 const dateFormatter = new Intl.DateTimeFormat('nl-NL', {
     dateStyle: 'medium',
     timeStyle: 'short',
@@ -159,6 +161,8 @@ function renderBattle(data, skipAnimations = false) {
     renderMonthlyBattle(players, data.monthly_competition ?? {}, data.sync ?? {}, skipAnimations, generation);
     renderMonthlyHistory(filteredMonthlyHistory(data), players);
     renderStats(players, competition);
+    renderAchievementHistory(players);
+    renderAchievementScore(players, data.score_settings);
     renderRecent(players);
     if (sharedGamesSection !== null) {
         sharedGamesSection.hidden = currentPlatform === 'playstation';
@@ -167,7 +171,7 @@ function renderBattle(data, skipAnimations = false) {
     if (sharedGamesSection === null || !sharedGamesSection.hidden) {
         renderShared(players, data.shared_games ?? []);
     }
-    renderRare(players);
+    renderRare(players, data.score_settings.rare_percent);
     renderExcluded(data.excluded_games ?? []);
 
     if (data.generated_at) {
@@ -200,6 +204,9 @@ function displayPlayers(players) {
             hours_played: currentPlatform !== 'playstation'
                 ? Number(sources.pc?.hours_played ?? 0)
                 : 0,
+            battle_points: Math.round(sum('battle_points')),
+            rare_count: sum('rare_count'),
+            unlock_days: selected.map((source) => source.unlock_days ?? {}),
             rare_achievements: rare.slice(0, 10),
             recent_games: recent.slice(0, 4),
         };
@@ -319,7 +326,7 @@ function renderHero(players, competition, sync, skipAnimations = false, generati
                     <span>${completedLabel}</span>
                 </div>
                 <div class="mini-stat">
-                    <strong>${currentPlatform === 'playstation' ? '—' : `${numberFormatter.format(player.hours_played)}h`}</strong>
+                    <strong>${currentPlatform === 'playstation' ? '—' : `${wholeNumber.format(player.hours_played)}h`}</strong>
                     <span>${currentPlatform === 'playstation' ? 'playtime not imported' : 'Steam playtime'}</span>
                 </div>
             </div>
@@ -612,13 +619,13 @@ function renderStats(players, competition) {
             ['Lifetime achievements after exclusions', left.lifetime_achievement_count, right.lifetime_achievement_count, formatNumber],
             ['Lifetime perfect games', left.lifetime_completed_games, right.lifetime_completed_games, formatNumber],
             ['Games with achievements', left.games_with_achievements, right.games_with_achievements, formatNumber],
-            ['Included playtime', left.hours_played, right.hours_played, (value) => `${numberFormatter.format(value)}h`],
+            ['Included playtime', left.hours_played, right.hours_played, (value) => `${wholeNumber.format(value)}h`],
         ]
         : [
             ['Achievements', left.achievement_count, right.achievement_count, formatNumber],
             ['Perfect games', left.completed_games, right.completed_games, formatNumber],
             ['Games with achievements', left.games_with_achievements, right.games_with_achievements, formatNumber],
-            ['Included playtime', left.hours_played, right.hours_played, (value) => `${numberFormatter.format(value)}h`],
+            ['Included playtime', left.hours_played, right.hours_played, (value) => `${wholeNumber.format(value)}h`],
         ];
 
     const visibleMetrics = metrics.filter(([label]) => (
@@ -653,7 +660,7 @@ function renderRecent(players) {
                             <strong>${sourceBadge(game.platform ?? 'pc')} ${escapeHtml(game.name)}</strong>
                             <span>${game.hours === null
                                 ? 'Last achievement: ' + dateFormatter.format(new Date(Number(game.last_played) * 1000))
-                                : numberFormatter.format(game.hours) + ' hours total'}</span>
+                                : wholeNumber.format(game.hours) + ' hours total'}</span>
                         </div>
                     </div>
                 `).join('') || '<p>No recent games available.</p>'}
@@ -705,13 +712,13 @@ function sharedPlayer(player, stats, isWinner, total) {
                 <span>${stats.unlocked} / ${total}</span>
             </div>
             <div class="micro-progress"><span style="width:${Math.min(stats.percentage, 100)}%"></span></div>
-            <small>${stats.percentage}% complete · ${numberFormatter.format(stats.hours)}h played ${isWinner ? '· leading' : ''}</small>
+            <small>${stats.percentage}% complete · ${wholeNumber.format(stats.hours)}h played ${isWinner ? '· leading' : ''}</small>
         </div>
     `;
 }
 
-function renderRare(players) {
-    const hasRarityData = players.some((player) => (player.rare_achievements ?? []).length > 0);
+function renderRare(players, rarePercent) {
+    const hasRarityData = players.some((player) => player.rare_count > 0 || (player.rare_achievements ?? []).length > 0);
 
     if (!hasRarityData) {
         raritySection.hidden = true;
@@ -721,7 +728,9 @@ function renderRare(players) {
     raritySection.hidden = false;
     rareAchievements.innerHTML = players.map((player) => `
         <article class="rare-column">
-            <h3 class="panel-title">${escapeHtml(player.name)}</h3>
+            <h3 class="panel-title rare-heading">${escapeHtml(player.name)}
+                <span title="Unlocked by ${Number(rarePercent)}% of players or fewer">${numberFormatter.format(player.rare_count)} rare</span>
+            </h3>
             <div class="rare-list">
                 ${(player.rare_achievements ?? []).map((achievement) => `
                     <div class="rare-item">
@@ -787,4 +796,91 @@ function escapeHtml(value) {
 
 function escapeAttribute(value) {
     return escapeHtml(value);
+}
+
+function renderAchievementScore([left, right], settings) {
+    const share = battleLeftPercentage(left.battle_points, right.battle_points);
+    const playerScore = (player, side) => `
+        <div class="monthly-score monthly-score-${side}">
+            <span class="monthly-player">${escapeHtml(player.name)}</span>
+            <strong>${numberFormatter.format(player.battle_points)}</strong>
+        </div>`;
+
+    document.getElementById('score-explanation').textContent =
+        `Game size threshold: ${settings.size_threshold} achievements · Completion bonus: ${settings.completion_bonus}%`;
+    document.getElementById('points-row').innerHTML = `
+        ${playerScore(left, 'left')}
+        <div class="monthly-track" aria-hidden="true">
+            <div class="monthly-fill monthly-fill-left" style="width:${share}%"></div>
+            <div class="monthly-fill monthly-fill-right" style="width:${100 - share}%"></div>
+            <div class="monthly-clash" style="left:${share}%"><span>VS</span></div>
+        </div>
+        ${playerScore(right, 'right')}`;
+    document.getElementById('achievement-score').hidden = false;
+}
+
+function renderAchievementHistory(players) {
+    const card = document.getElementById('achievement-history');
+    const plot = document.getElementById('history-plot');
+    const today = Date.parse(new Date().toISOString().slice(0, 10));
+    const series = players.map((player) => {
+        const counts = new Map();
+        for (const days of player.unlock_days) {
+            for (const [day, count] of Object.entries(days)) {
+                const time = Date.parse(day);
+                if (Number.isFinite(time) && time <= today) {
+                    counts.set(time, (counts.get(time) ?? 0) + count);
+                }
+            }
+        }
+        return [...counts].sort(([a], [b]) => a - b);
+    });
+    const dates = series.filter((entries) => entries.length).map((entries) => entries[0][0]);
+    const created = players.find((player) => player.key === 'peter')?.account_created;
+    const start = created > 0 ? Math.min(today, Math.floor(created / 86400) * 86400000) : Math.min(today, ...dates);
+    const totals = series.map((entries) => entries.reduce((sum, [, count]) => sum + count, 0));
+    const ceiling = Math.max(2, 2 * Math.ceil(Math.max(...totals) / 2));
+    const x = (time) => (1000 * (time - start) / Math.max(1, today - start)).toFixed(2);
+    const y = (count) => (200 - 200 * count / ceiling).toFixed(2);
+    const paths = series.map((entries) => {
+        let total = 0;
+        let path = 'M0 200';
+        for (const [time, count] of entries) {
+            total += count;
+            path += `H${x(Math.max(start, time))}V${y(total)}`;
+        }
+        return path + 'H1000';
+    });
+    const legend = players.map((player, index) => `
+        <span class="history-player">${escapeHtml(player.name)} · ${numberFormatter.format(totals[index])}</span>`).join('');
+    card.hidden = false;
+    if (!dates.length) {
+        plot.textContent = 'No dated unlocks available for this platform.';
+        return;
+    }
+
+    const dateLabel = (time) => new Date(time).toLocaleDateString('en-GB', {timeZone: 'UTC', dateStyle: 'medium'});
+    plot.innerHTML = `
+        <div class="history-legend">${legend}</div>
+        <div class="history-chart">
+            <div class="history-scale">${[ceiling, ceiling / 2, 0].map((n) => `<span>${numberFormatter.format(n)}</span>`).join('')}</div>
+            <svg viewBox="0 0 1000 200" preserveAspectRatio="none" role="img" aria-label="Cumulative dated unlocks from ${dateLabel(start)} to ${dateLabel(today)}">
+                <path class="history-grid" d="M0 0H1000 M0 100H1000 M0 200H1000"/>
+                <g class="history-series">
+                    ${paths.map((d, i) => `<path class="area side-${i}" d="${d}V200H0Z"/>`).join('')}
+                    ${paths.map((d, i) => `<path class="line side-${i}" d="${d}"/>`).join('')}
+                </g>
+            </svg>
+            <div class="history-dates"><span>${dateLabel(start)}</span><span>${dateLabel(today)}</span></div>
+        </div>`;
+    if (!reducedMotion && 'IntersectionObserver' in window && !card.classList.contains('revealed')) {
+        historyObserver ??= new IntersectionObserver(([entry]) => {
+            if (entry.isIntersecting) {
+                card.classList.add('revealed');
+                historyObserver.disconnect();
+            }
+        });
+        card.classList.add('animate-history');
+        historyObserver.observe(card);
+    }
 }

@@ -10,6 +10,8 @@ use AchievementBattle\HistoricalAchievementService;
 use AchievementBattle\IncrementalBattleService;
 use AchievementBattle\SteamApiClient;
 
+require_once __DIR__ . '/AchievementPoints.php';
+require_once __DIR__ . '/JsonRecord.php';
 require_once __DIR__ . '/AppConfig.php';
 require_once __DIR__ . '/CacheRepository.php';
 require_once __DIR__ . '/SteamApiClient.php';

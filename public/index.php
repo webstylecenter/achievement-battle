@@ -110,6 +110,10 @@
                 <h2>Battle statistics</h2>
             </div>
             <div class="stats-grid" id="stats-grid"></div>
+            <article class="stat-card history-card" hidden id="achievement-history">
+                <h3 class="panel-title">Lifetime achievement history</h3>
+                <div id="history-plot"></div>
+            </article>
         </section>
 
         <section class="section">
@@ -135,6 +139,14 @@
                 <h2>Rarest unlocked achievements</h2>
             </div>
             <div class="rarity-columns" id="rare-achievements"></div>
+        </section>
+
+        <section class="section score-section" id="achievement-score" hidden aria-labelledby="score-title">
+            <div class="monthly-battle">
+                <div class="monthly-battle-heading"><h2 id="score-title">Achievement score</h2></div>
+                <div class="monthly-battle-row" id="points-row"></div>
+                <p class="monthly-result" id="score-explanation"></p>
+            </div>
         </section>
 
         <section class="section section-compact">

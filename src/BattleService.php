@@ -145,9 +145,7 @@ final class BattleService
             );
             $cacheKey = sprintf('achievements-%s-%d', $playerKey, $appId);
             $cached = $this->cache->read($cacheKey);
-            $cachedData = is_array($cached) && is_array($cached['data'] ?? null)
-                ? $cached['data']
-                : null;
+            $cachedData = JsonRecord::from($cached['data'] ?? null);
 
             if (
                 is_array($cachedData)
@@ -181,7 +179,8 @@ final class BattleService
                     continue;
                 }
 
-                $failed[] = sprintf('%s (%d)', $games[$appId]['name'] ?? 'Unknown game', $appId);
+                $name = $this->stringValue($games[$appId]['name'] ?? null) ?? 'Unknown game';
+                $failed[] = sprintf('%s (%d)', $name, $appId);
                 continue;
             }
 
@@ -348,7 +347,7 @@ final class BattleService
 
             $gamesWithAchievements++;
             $unlocked = is_int($stats['unlocked'] ?? null) ? $stats['unlocked'] : 0;
-            $total = is_int($stats['total'] ?? null) ? $stats['total'] : 0;
+            $total = $this->intValue($stats['total']) ?? 0;
             $lifetime += $unlocked;
             $isPerfect = $total > 0 && $unlocked === $total;
             $lifetimePerfect += $isPerfect ? 1 : 0;
@@ -361,7 +360,8 @@ final class BattleService
 
             $latestUnlock = 0;
 
-            foreach (($stats['achievements'] ?? []) as $achievement) {
+            $achievements = $stats['achievements'] ?? null;
+            foreach (is_array($achievements) ? $achievements : [] as $achievement) {
                 if (!is_array($achievement) || ($achievement['achieved'] ?? false) !== true) {
                     continue;
                 }
@@ -389,7 +389,7 @@ final class BattleService
             'lifetime_completed_games' => $lifetimePerfect,
             'games_with_achievements' => $gamesWithAchievements,
             'games_included' => count($games),
-            'hours_played' => round($playtime / 60, 1),
+            'hours_played' => round($playtime / 60),
             'recent_games' => $this->recentGames($games, $player['recent_raw'] ?? []),
             'rare_achievements' => $this->rareAchievements($games, $achievementData),
             'sync' => $sync,
@@ -449,7 +449,8 @@ final class BattleService
 
         foreach ($achievementData as $byGame) {
             foreach ($byGame as $appId => $stats) {
-                if (($stats['unlocked'] ?? 0) > 0
+                if (
+                    ($stats['unlocked'] ?? 0) > 0
                     && $this->cache->read(
                         sprintf('global-percentages-%d', $appId),
                         $this->config->rarityCacheMaxAgeSeconds(),
@@ -477,13 +478,14 @@ final class BattleService
         $rare = [];
 
         foreach ($achievementData as $appId => $stats) {
-            $percentages = $this->globalPercentages($appId);
+            $percentages = $this->cache->globalPercentages($appId, $this->config->rarityCacheMaxAgeSeconds());
 
             if ($percentages === []) {
                 continue;
             }
 
-            foreach (($stats['achievements'] ?? []) as $achievement) {
+            $achievements = $stats['achievements'] ?? null;
+            foreach (is_array($achievements) ? $achievements : [] as $achievement) {
                 if (!is_array($achievement) || ($achievement['achieved'] ?? false) !== true) {
                     continue;
                 }
@@ -508,37 +510,6 @@ final class BattleService
             ($a['percentage'] <=> $b['percentage']) ?: ($b['unlock_time'] <=> $a['unlock_time']));
 
         return array_slice($rare, 0, $this->config->rareAchievementCount());
-    }
-
-    /** @return array<string, float> */
-    private function globalPercentages(int $appId): array
-    {
-        $data = $this->cache->read(
-            sprintf('global-percentages-%d', $appId),
-            $this->config->rarityCacheMaxAgeSeconds(),
-        );
-        $container = is_array($data) ? ($data['achievementpercentages'] ?? null) : null;
-        $items = is_array($container) ? ($container['achievements'] ?? null) : null;
-        $result = [];
-
-        if (!is_array($items)) {
-            return $result;
-        }
-
-        foreach ($items as $item) {
-            if (!is_array($item)) {
-                continue;
-            }
-
-            $name = $this->stringValue($item['name'] ?? null);
-            $percent = $this->floatValue($item['percent'] ?? null);
-
-            if ($name !== null && $percent !== null) {
-                $result[$name] = $percent;
-            }
-        }
-
-        return $result;
     }
 
     /**
@@ -573,16 +544,19 @@ final class BattleService
                 continue;
             }
 
-            $total = max((int) ($left['total'] ?? 0), (int) ($right['total'] ?? 0));
-            $leftUnlocked = (int) ($left['unlocked'] ?? 0);
-            $rightUnlocked = (int) ($right['unlocked'] ?? 0);
+            $leftTotal = $this->intValue($left['total'] ?? null) ?? 0;
+            $rightTotal = $this->intValue($right['total'] ?? null) ?? 0;
+            $total = max($leftTotal, $rightTotal);
+            $leftUnlocked = $this->intValue($left['unlocked'] ?? null) ?? 0;
+            $rightUnlocked = $this->intValue($right['unlocked'] ?? null) ?? 0;
 
             if ($total <= 0) {
                 continue;
             }
 
-            if ($this->config->sharedGamesExcludeCompletedByEither()
-                && ($leftUnlocked === (int) ($left['total'] ?? 0) || $rightUnlocked === (int) ($right['total'] ?? 0))
+            if (
+                $this->config->sharedGamesExcludeCompletedByEither()
+                && ($leftUnlocked === $leftTotal || $rightUnlocked === $rightTotal)
             ) {
                 continue;
             }
@@ -594,7 +568,7 @@ final class BattleService
             $game = $leftGames[$appId];
             $rows[] = [
                 'app_id' => $appId,
-                'name' => $game['name'] ?? 'Unknown game',
+                'name' => $this->stringValue($game['name'] ?? null) ?? 'Unknown game',
                 'image' => $this->headerImage($appId),
                 'icon' => $this->iconImage($appId, $this->stringValue($game['img_icon_url'] ?? null) ?? ''),
                 'achievement_total' => $total,
@@ -603,12 +577,12 @@ final class BattleService
                     $leftKey => [
                         'unlocked' => $leftUnlocked,
                         'percentage' => round(($leftUnlocked / $total) * 100, 1),
-                        'hours' => round($leftMinutes / 60, 1),
+                        'hours' => round($leftMinutes / 60),
                     ],
                     $rightKey => [
                         'unlocked' => $rightUnlocked,
                         'percentage' => round(($rightUnlocked / $total) * 100, 1),
-                        'hours' => round($rightMinutes / 60, 1),
+                        'hours' => round($rightMinutes / 60),
                     ],
                 ],
                 'winner' => $leftUnlocked === $rightUnlocked
@@ -623,7 +597,10 @@ final class BattleService
         return array_slice($rows, 0, $this->config->sharedGameLimit());
     }
 
-    /** @param array<string, mixed> $game @return array<string, mixed> */
+    /**
+     * @param array<string, mixed> $game
+     * @return array<string, mixed>
+     */
     private function normalizeGame(array $game): array
     {
         $appId = $this->intValue($game['appid'] ?? null) ?? 0;
@@ -641,13 +618,16 @@ final class BattleService
         ];
     }
 
-    /** @param array<string, mixed> $game @return array<string, mixed> */
+    /**
+     * @param array<string, mixed> $game
+     * @return array<string, mixed>
+     */
     private function publicGame(array $game): array
     {
         return [
             'app_id' => $this->intValue($game['appid'] ?? null) ?? 0,
             'name' => $this->stringValue($game['name'] ?? null) ?? 'Unknown game',
-            'hours' => round(($this->intValue($game['playtime_forever'] ?? null) ?? 0) / 60, 1),
+            'hours' => round(($this->intValue($game['playtime_forever'] ?? null) ?? 0) / 60),
             'last_played' => $this->intValue($game['rtime_last_played'] ?? null) ?? 0,
             'image' => $this->stringValue($game['image'] ?? null) ?? '',
             'icon' => $this->stringValue($game['icon'] ?? null) ?? '',
@@ -676,12 +656,5 @@ final class BattleService
     private function intValue(mixed $value): ?int
     {
         return is_int($value) ? $value : null;
-    }
-
-    private function floatValue(mixed $value): ?float
-    {
-        return is_float($value) || is_int($value)
-            ? (float) $value
-            : (is_string($value) && is_numeric($value) ? (float) $value : null);
     }
 }

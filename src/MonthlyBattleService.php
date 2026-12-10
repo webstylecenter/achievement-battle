@@ -332,7 +332,7 @@ final class MonthlyBattleService
             return [];
         }
 
-        return is_array($decoded) ? $decoded : [];
+        return JsonRecord::from($decoded) ?? [];
     }
 
     /**

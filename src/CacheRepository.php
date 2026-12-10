@@ -45,7 +45,7 @@ final class CacheRepository
             return null;
         }
 
-        return is_array($decoded) ? $decoded : null;
+        return JsonRecord::from($decoded);
     }
 
     /** @param array<string, mixed> $data */
@@ -68,6 +68,37 @@ final class CacheRepository
             @unlink($temporaryPath);
             throw new RuntimeException(sprintf('Unable to replace cache file "%s".', $path));
         }
+    }
+
+    /** @return array<string, float> */
+    public function globalPercentages(int $appId, ?int $maxAgeSeconds = null): array
+    {
+        $data = $this->read(
+            sprintf('global-percentages-%d', $appId),
+            $maxAgeSeconds,
+        );
+        $container = is_array($data) ? ($data['achievementpercentages'] ?? null) : null;
+        $items = is_array($container) ? ($container['achievements'] ?? null) : null;
+        $result = [];
+
+        if (!is_array($items)) {
+            return $result;
+        }
+
+        foreach ($items as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+
+            $name = $item['name'] ?? null;
+            $percent = $item['percent'] ?? null;
+
+            if (is_string($name) && is_numeric($percent) && $percent >= 0 && $percent <= 100) {
+                $result[$name] = (float) $percent;
+            }
+        }
+
+        return $result;
     }
 
     public function modifiedAt(string $key): ?int

@@ -5,6 +5,7 @@ declare(strict_types=1);
 use AchievementBattle\AppConfig;
 use AchievementBattle\ConsoleAchievementService;
 
+require_once dirname(__DIR__) . '/src/AchievementPoints.php';
 require_once dirname(__DIR__) . '/src/AppConfig.php';
 require_once dirname(__DIR__) . '/src/ConsoleAchievementService.php';
 
@@ -49,8 +50,8 @@ PHP,
                     'name' => 'A game',
                     'total' => 1,
                     'achievements' => [
-                        ['id' => 'same-achievement', 'unlocked_at' => $now],
-                        ['id' => 'same-achievement', 'unlocked_at' => $now],
+                        ['id' => 'same-achievement', 'unlocked_at' => $now, 'rarity_percentage' => 10],
+                        ['id' => 'same-achievement', 'unlocked_at' => $now, 'rarity_percentage' => 10],
                     ],
                 ],
             ],
@@ -113,6 +114,9 @@ PHP,
         || $peter['playstation']['achievement_count'] !== 1
         || $peter['playstation']['monthly_achievement_count'] !== 1
         || $peter['playstation']['lifetime_completed_games'] !== 1
+        || $peter['playstation']['battle_points'] !== 25.0
+        || $peter['playstation']['rare_count'] !== 1
+        || array_sum($peter['playstation']['unlock_days']) !== 1
         || $florian['playstation']['imported'] !== true
         || array_key_exists('xbox', $peter)
         || array_key_exists('xbox', $result['platform_monthly_histories'])
