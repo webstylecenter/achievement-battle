@@ -23,6 +23,10 @@
                         <span class="platform-option-icons" aria-hidden="true"><img src="/assets/platforms/steam.svg" alt="" aria-hidden="true"><img src="/assets/platforms/playstation.svg" alt="" aria-hidden="true"></span>
                         <span>All platforms</span>
                     </button>
+                    <button class="platform-option" type="button" role="menuitemradio" aria-checked="false" data-platform="pc">
+                        <span class="platform-option-icons" aria-hidden="true"><img src="/assets/platforms/steam.svg" alt=""></span>
+                        <span>Steam</span>
+                    </button>
                     <button class="platform-option" id="playstation-option" type="button" role="menuitemradio" aria-checked="false" data-platform="playstation">
                         <span class="platform-option-icons" aria-hidden="true"><img src="/assets/platforms/playstation.svg" alt=""></span>
                         <span>PlayStation</span>
