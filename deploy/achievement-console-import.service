@@ -1,5 +1,5 @@
 [Unit]
-Description=Import PSN and Xbox achievements for Achievement Battle
+Description=Import PlayStation trophies for Achievement Battle
 After=network-online.target
 Wants=network-online.target
 
@@ -7,7 +7,8 @@ Wants=network-online.target
 Type=oneshot
 User=peter
 WorkingDirectory=/home/peter/domains/achievement
-EnvironmentFile=/home/peter/domains/achievement/.env.console
+EnvironmentFile=/home/peter/domains/achievement/.env
+EnvironmentFile=-/home/peter/domains/achievement/.env.console
 ExecStart=/usr/bin/node /home/peter/domains/achievement/tools/console-importer/sync.mjs
 UMask=0077
 NoNewPrivileges=true
