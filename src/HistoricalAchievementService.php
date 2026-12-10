@@ -12,7 +12,10 @@ final class HistoricalAchievementService
     ) {
     }
 
-    /** @param array<string, mixed> $snapshot @return array<string, mixed> */
+    /**
+     * @param array<string, mixed> $snapshot
+     * @return array<string, mixed>
+     */
     public function enrich(array $snapshot): array
     {
         $players = $snapshot['players'] ?? null;
@@ -45,6 +48,9 @@ final class HistoricalAchievementService
             $player['lifetime_completed_games'] = $score['lifetime_perfect'];
             $player['games_with_achievements'] = $score['games_with_achievements'];
             $player['historical_cache_games'] = $score['cache_files'];
+            $player['battle_points'] = $score['points'];
+            $player['rare_count'] = $score['rare'];
+            $player['unlock_days'] = $score['days'];
             $players[$index] = $player;
         }
 
@@ -61,6 +67,7 @@ final class HistoricalAchievementService
      *     battle_perfect: int,
      *     lifetime_perfect: int,
      *     games_with_achievements: int,
+     *     points: float, rare: int, days: array<string, int>,
      *     cache_files: int
      * }
      */
@@ -72,6 +79,10 @@ final class HistoricalAchievementService
         $battlePerfect = 0;
         $gamesWithAchievements = 0;
         $cacheFiles = 0;
+        $points = 0.0;
+        $rare = 0;
+        $days = [];
+        $now = time();
         $start = is_int($competition['timestamp'] ?? null) ? $competition['timestamp'] : null;
         $isSourcePlayer = ($competition['mode'] ?? null) === 'player_created'
             && ($competition['source_player'] ?? null) === $playerKey;
@@ -104,13 +115,10 @@ final class HistoricalAchievementService
             $isPerfect = $unlocked === $total;
             $lifetimePerfect += $isPerfect ? 1 : 0;
 
-            if ($start === null || $isSourcePlayer) {
-                $battle += $unlocked;
-                $battlePerfect += $isPerfect ? 1 : 0;
-                continue;
-            }
-
-            $latestUnlock = 0;
+            $wholeGameCounts = $start === null || $isSourcePlayer;
+            $percentages = $unlocked > 0 ? $this->cache->globalPercentages($appId) : [];
+            $gamePoints = 0.0;
+            $battleUnlocks = 0;
             $achievements = is_array($stats['achievements'] ?? null) ? $stats['achievements'] : [];
 
             foreach ($achievements as $achievement) {
@@ -121,11 +129,26 @@ final class HistoricalAchievementService
                 $unlockTime = is_int($achievement['unlock_time'] ?? null)
                     ? $achievement['unlock_time']
                     : 0;
-                $latestUnlock = max($latestUnlock, $unlockTime);
-                $battle += $unlockTime >= $start ? 1 : 0;
+
+                if ($unlockTime > 0 && $unlockTime <= $now) {
+                    $day = gmdate('Y-m-d', $unlockTime);
+                    $days[$day] = ($days[$day] ?? 0) + 1;
+                }
+
+                $name = $achievement['api_name'] ?? null;
+                $percent = is_string($name) ? ($percentages[$name] ?? null) : null;
+                $rare += $percent !== null && $percent <= AchievementPoints::RARE_PERCENT ? 1 : 0;
+
+                if ($wholeGameCounts || $unlockTime >= $start) {
+                    $battleUnlocks++;
+                    $gamePoints += AchievementPoints::forUnlock($total, $percent);
+                }
             }
 
-            $battlePerfect += $isPerfect && $latestUnlock >= $start ? 1 : 0;
+            $battle += $wholeGameCounts ? $unlocked : $battleUnlocks;
+            $completed = $isPerfect && ($wholeGameCounts || $battleUnlocks > 0);
+            $battlePerfect += $completed ? 1 : 0;
+            $points += AchievementPoints::forGame($gamePoints, $completed);
         }
 
         return [
@@ -134,6 +157,9 @@ final class HistoricalAchievementService
             'battle_perfect' => $battlePerfect,
             'lifetime_perfect' => $lifetimePerfect,
             'games_with_achievements' => $gamesWithAchievements,
+            'points' => $points,
+            'rare' => $rare,
+            'days' => $days,
             'cache_files' => $cacheFiles,
         ];
     }

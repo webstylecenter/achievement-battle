@@ -672,7 +672,7 @@ final class IncrementalBattleService
             'lifetime_completed_games' => $perfect,
             'games_with_achievements' => $gamesWithAchievements,
             'games_included' => count($context['games']),
-            'hours_played' => round($minutes / 60, 1),
+            'hours_played' => round($minutes / 60),
             'recent_games' => $this->recentGames($context['games'], $context['recent']),
             'rare_achievements' => [],
             'sync' => ['pending_games' => $status['pending'], 'missing_games' => $status['missing']],
@@ -794,7 +794,7 @@ final class IncrementalBattleService
         return [
             'app_id' => $appId,
             'name' => is_string($game['name'] ?? null) ? $game['name'] : sprintf('App %d', $appId),
-            'hours' => round(($this->int($game['playtime_forever'] ?? null) ?? 0) / 60, 1),
+            'hours' => round(($this->int($game['playtime_forever'] ?? null) ?? 0) / 60),
             'last_played' => $this->int($game['rtime_last_played'] ?? null) ?? 0,
             'image' => sprintf('https://cdn.akamai.steamstatic.com/steam/apps/%d/header.jpg', $appId),
             'icon' => $icon === ''

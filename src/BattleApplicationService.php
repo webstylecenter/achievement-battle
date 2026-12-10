@@ -46,7 +46,7 @@ final class BattleApplicationService
         }
 
         foreach ($players as $player) {
-            if (!is_array($player) || !is_int($player['historical_cache_games'] ?? null)) {
+            if (!is_array($player) || !isset($player['battle_points'], $player['rare_count'], $player['unlock_days'])) {
                 return false;
             }
         }

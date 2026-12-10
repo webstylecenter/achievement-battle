@@ -268,3 +268,15 @@ composer phpcs
 Manual imports still use the schema from `examples/console-achievements.example.json`. Games have an ID, name, optional HTTPS artwork, total and earned trophy records. A timezone-aware `unlocked_at` supports monthly totals; optional `rarity_percentage` supports rarity display. A trophy without an unlock timestamp can count toward all-time totals, but not a specific month.
 
 The two white platform logos are from [Simple Icons](https://simpleicons.org/) (CC0); the icons are stored locally under `public/assets/platforms/`.
+
+### Achievement score and lifetime history
+
+For a game with **N** achievements and a global unlock percentage **p** (0–100), each eligible unlock earns:
+
+```text
+10 × min(1, (30 / N)^1.5) × (1 + log10(100 / max(0.1, p)))
+```
+
+A missing percentage gives a rarity multiplier of 1. Completing the game adds 25% to its eligible points. Fractions are retained until the combined player score is displayed. The score follows the battle start and exclusions. With equal rarity and a 100% global unlock rate, completing an 18-achievement game earns 225 points and a 300-achievement game earns about 119. Game size is a proxy for farming, so large legitimate achievement lists receive the same adjustment.
+
+The gold counter shows all known lifetime unlocks at or below 10% global rarity, including those outside the displayed top ten. The chart accumulates dated unlocks by UTC day from Peter's account creation through today. Undated unlocks can earn points but cannot be placed on the chart. The platform selector applies to all three features. Steam uses the latest locally cached global percentages. PlayStation uses the trophy import. Neither requires additional API requests. Hidden status is absent from the Steam unlock cache and carries no bonus.

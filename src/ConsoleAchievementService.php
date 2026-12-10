@@ -195,6 +195,9 @@ final class ConsoleAchievementService
             'games_with_achievements' => $player['games_with_achievements'] ?? 0,
             'hours_played' => $player['hours_played'] ?? 0,
             'monthly_achievement_count' => $player['monthly_achievement_count'] ?? 0,
+            'battle_points' => $player['battle_points'] ?? 0,
+            'rare_count' => $player['rare_count'] ?? 0,
+            'unlock_days' => $player['unlock_days'] ?? [],
             'rare_achievements' => $player['rare_achievements'] ?? [],
             'recent_games' => $player['recent_games'] ?? [],
             'imported' => true,
@@ -211,6 +214,7 @@ final class ConsoleAchievementService
      *     games_with_achievements: int,
      *     hours_played: int,
      *     monthly_achievement_count: int,
+     *     battle_points: float, rare_count: int, unlock_days: array<string, int>,
      *     month_buckets: array<int, int>,
      *     rare_achievements: list<array<string, mixed>>,
      *     recent_games: list<array<string, mixed>>
@@ -232,6 +236,9 @@ final class ConsoleAchievementService
             'hours_played' => 0,
             'monthly_achievement_count' => 0,
             'month_buckets' => [],
+            'battle_points' => 0.0,
+            'rare_count' => 0,
+            'unlock_days' => [],
             'rare_achievements' => [],
             'recent_games' => [],
         ];
@@ -258,6 +265,7 @@ final class ConsoleAchievementService
             $achievements = is_array($game['achievements'] ?? null) ? $game['achievements'] : [];
             $unlocked = 0;
             $battleUnlocked = 0;
+            $gamePoints = 0.0;
             $lastUnlocked = 0;
 
             foreach ($achievements as $achievement) {
@@ -290,6 +298,8 @@ final class ConsoleAchievementService
                 $score['achievement_count'] += $countsForBattle ? 1 : 0;
 
                 if ($unlockedAt !== null) {
+                    $day = gmdate('Y-m-d', $unlockedAt);
+                    $score['unlock_days'][$day] = ($score['unlock_days'][$day] ?? 0) + 1;
                     $lastUnlocked = max($lastUnlocked, $unlockedAt);
 
                     if (
@@ -307,17 +317,28 @@ final class ConsoleAchievementService
                 }
                 $rarity = $achievement['rarity_percentage'] ?? null;
 
-                if ((is_int($rarity) || is_float($rarity)) && $rarity >= 0 && $rarity <= 100) {
+                $percent = (is_int($rarity) || is_float($rarity)) && $rarity >= 0 && $rarity <= 100
+                    ? (float) $rarity
+                    : null;
+
+                if ($countsForBattle && $total > 0) {
+                    $gamePoints += AchievementPoints::forUnlock($total, $percent);
+                }
+
+                if ($percent !== null) {
+                    $score['rare_count'] += $percent <= AchievementPoints::RARE_PERCENT ? 1 : 0;
                     $score['rare_achievements'][] = [
                         'game_name' => $gameName,
                         'game_image' => $image,
                         'name' => is_string($achievement['name'] ?? null) ? $achievement['name'] : $achievementId,
-                        'percentage' => (float) $rarity,
+                        'percentage' => $percent,
                         'unlock_time' => $unlockedAt ?? 0,
                         'platform' => $platform,
                     ];
                 }
             }
+
+            $score['battle_points'] += AchievementPoints::forGame($gamePoints, $total > 0 && $unlocked === $total);
 
             if ($total > 0 || $unlocked > 0) {
                 $score['games_with_achievements']++;
