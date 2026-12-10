@@ -248,7 +248,7 @@ function renderPlatformMenu(players, sync) {
             const lastSuccess = sync.last_success_at
                 ? dateFormatter.format(new Date(sync.last_success_at))
                 : 'unknown';
-            platformWarningTooltip.textContent = `PlayStation has not synced successfully for over 24 hours (last: ${lastSuccess}). Check the sync service and PSN token.`;
+            platformWarningTooltip.textContent = `PlayStation data may be out of date (last recorded import: ${lastSuccess}). Check the sync service and PSN token if it has been over 24 hours.`;
             document.getElementById('playstation-option')?.setAttribute('aria-describedby', 'playstation-warning-tooltip');
         } else {
             document.getElementById('playstation-option')?.removeAttribute('aria-describedby');
