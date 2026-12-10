@@ -16,8 +16,13 @@ const confetti = document.getElementById('confetti');
 const leftPortrait = document.getElementById('left-portrait');
 const rightPortrait = document.getElementById('right-portrait');
 const gameFallbackImage = '/assets/game-fallback.svg';
-const platformFilter = document.getElementById('platform-filter');
-const platformStatus = document.getElementById('platform-status');
+const platformSwitch = document.getElementById('platform-switch');
+const platformToggle = document.getElementById('platform-toggle');
+const platformMenu = document.getElementById('platform-menu');
+const platformSwitchIcons = document.getElementById('platform-switch-icons');
+const platformWarning = document.getElementById('playstation-warning');
+const platformWarningTooltip = document.getElementById('playstation-warning-tooltip');
+const platformMenuNote = document.getElementById('platform-menu-note');
 const sharedGamesSection = document.getElementById('shared-games-section');
 let currentPlatform = 'all';
 let battleData = null;
@@ -65,21 +70,55 @@ fetch('/api.php', { cache: 'no-store' })
         battleGrid.innerHTML = `<div class="error-card"><strong>Battle data is not ready.</strong><p>${escapeHtml(error.message)}</p></div>`;
     });
 
-platformFilter?.addEventListener('change', (event) => {
-    const target = event.target;
+platformToggle?.addEventListener('click', () => {
+    const opening = platformMenu.hidden;
+    platformMenu.hidden = !opening;
+    platformToggle.setAttribute('aria-expanded', String(opening));
 
-    if (!(target instanceof HTMLInputElement) || target.name !== 'platform') {
+    if (opening) {
+        platformMenu.querySelector('[aria-checked="true"]')?.focus();
+    }
+});
+
+platformMenu?.addEventListener('click', (event) => {
+    const option = event.target instanceof Element ? event.target.closest('[data-platform]') : null;
+
+    if (!option || !['all', 'playstation'].includes(option.dataset.platform)) {
         return;
     }
 
-    if (!['all', 'pc', 'xbox', 'playstation'].includes(target.value)) {
-        return;
-    }
-
-    currentPlatform = target.value;
+    currentPlatform = option.dataset.platform;
+    platformMenu.hidden = true;
+    platformToggle.setAttribute('aria-expanded', 'false');
+    platformToggle.focus();
 
     if (battleData !== null) {
         renderBattle(battleData, true);
+    }
+});
+
+platformMenu?.addEventListener('keydown', (event) => {
+    const options = [...platformMenu.querySelectorAll('[data-platform]')];
+    const index = options.indexOf(document.activeElement);
+
+    if (event.key === 'Escape') {
+        event.preventDefault();
+        platformMenu.hidden = true;
+        platformToggle.setAttribute('aria-expanded', 'false');
+        platformToggle.focus();
+    } else if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
+        event.preventDefault();
+        const next = event.key === 'Home' ? 0
+            : event.key === 'End' ? options.length - 1
+                : (index + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length;
+        options[next]?.focus();
+    }
+});
+
+document.addEventListener('click', (event) => {
+    if (platformSwitch && !platformSwitch.contains(event.target) && platformMenu && !platformMenu.hidden) {
+        platformMenu.hidden = true;
+        platformToggle.setAttribute('aria-expanded', 'false');
     }
 });
 
@@ -114,7 +153,7 @@ function renderBattle(data, skipAnimations = false) {
         rightPortrait.src = players[1].fighter_image;
     }
 
-    renderPlatformStatus(data.players ?? []);
+    renderPlatformMenu(data.players ?? [], data.playstation_sync ?? {});
     renderCompetitionNote(players, competition);
     renderHero(players, competition, data.sync ?? {}, skipAnimations, generation);
     renderMonthlyBattle(players, data.monthly_competition ?? {}, data.sync ?? {}, skipAnimations, generation);
@@ -122,7 +161,7 @@ function renderBattle(data, skipAnimations = false) {
     renderStats(players, competition);
     renderRecent(players);
     if (sharedGamesSection !== null) {
-        sharedGamesSection.hidden = currentPlatform === 'xbox' || currentPlatform === 'playstation';
+        sharedGamesSection.hidden = currentPlatform === 'playstation';
     }
 
     if (sharedGamesSection === null || !sharedGamesSection.hidden) {
@@ -139,13 +178,9 @@ function renderBattle(data, skipAnimations = false) {
 
 function displayPlayers(players) {
     return players.map((player) => {
-        const sources = player.platform_scores;
+        const sources = player.platform_scores ?? {pc: player};
 
-        if (!sources) {
-            return player;
-        }
-
-        const keys = currentPlatform === 'all' ? ['pc', 'xbox', 'playstation'] : [currentPlatform];
+        const keys = currentPlatform === 'all' ? ['pc', 'playstation'] : ['playstation'];
         const selected = keys.map((key) => sources[key]).filter(Boolean);
         const sum = (field) => selected.reduce((total, source) => total + Number(source[field] ?? 0), 0);
         const rare = selected.flatMap((source) => source.rare_achievements ?? []);
@@ -162,7 +197,7 @@ function displayPlayers(players) {
             lifetime_completed_games: sum('lifetime_completed_games'),
             games_with_achievements: sum('games_with_achievements'),
             monthly_achievement_count: sum('monthly_achievement_count'),
-            hours_played: currentPlatform === 'pc' || currentPlatform === 'all'
+            hours_played: currentPlatform === 'all'
                 ? Number(sources.pc?.hours_played ?? 0)
                 : 0,
             rare_achievements: rare.slice(0, 10),
@@ -172,70 +207,68 @@ function displayPlayers(players) {
 }
 
 function filteredMonthlyHistory(data) {
-    const source = data.platform_monthly_histories ?? {};
-    const pcHistory = source.pc ?? data.monthly_history ?? [];
+    const history = data.platform_monthly_histories ?? {};
+    const pc = history.pc ?? data.monthly_history ?? [];
+    const playstation = history.playstation ?? [];
 
-    if (currentPlatform === 'pc') {
-        return pcHistory;
+    if (currentPlatform === 'playstation') {
+        return playstation;
     }
 
-    if (currentPlatform !== 'all') {
-        return source[currentPlatform] ?? [];
-    }
+    return pc.map((row, index) => {
+        const players = { ...row.players };
 
-    return pcHistory.map((row, index) => {
-        const scores = {...row.players};
-
-        for (const platform of ['xbox', 'playstation']) {
-            const record = source[platform]?.[index]?.players ?? {};
-
-            for (const playerKey of Object.keys(scores)) {
-                scores[playerKey] += Number(record[playerKey] ?? 0);
-            }
+        for (const key of Object.keys(players)) {
+            players[key] += Number(playstation[index]?.players?.[key] ?? 0);
         }
 
-        return {...row, players: scores};
+        return { ...row, players };
     });
 }
 
-function renderPlatformStatus(players) {
-    if (platformStatus === null) {
+function renderPlatformMenu(players, sync) {
+    if (platformMenu === null || platformSwitchIcons === null) {
         return;
     }
 
-    const names = { pc: 'PC', xbox: 'Xbox', playstation: 'PlayStation' };
-    const platforms = currentPlatform === 'all' ? ['xbox', 'playstation'] : [currentPlatform];
-    const missing = [];
+    const allSelected = currentPlatform === 'all';
+    platformSwitchIcons.innerHTML = allSelected
+        ? '<img src="/assets/platforms/steam.svg" alt=""><img src="/assets/platforms/playstation.svg" alt="">'
+        : '<img src="/assets/platforms/playstation.svg" alt="">';
+    platformToggle.setAttribute('aria-label', `Select platform: ${allSelected ? 'All platforms' : 'PlayStation'}`);
 
-    for (const platform of platforms) {
-        if (platform === 'pc') {
-            continue;
-        }
+    platformMenu.querySelectorAll('[data-platform]').forEach((option) => {
+        option.setAttribute('aria-checked', String(option.dataset.platform === currentPlatform));
+    });
 
-        for (const player of players) {
-            if (player.platform_scores?.[platform]?.imported !== true) {
-                missing.push(`${player.name}: ${names[platform]}`);
-            }
+    if (platformWarning !== null && platformWarningTooltip !== null) {
+        platformWarning.hidden = sync.stale !== true;
+
+        if (sync.stale === true) {
+            const lastSuccess = sync.last_success_at
+                ? dateFormatter.format(new Date(sync.last_success_at))
+                : 'unknown';
+            platformWarningTooltip.textContent = `PlayStation has not synced successfully for over 24 hours (last: ${lastSuccess}). Check the sync service and PSN token.`;
+            document.getElementById('playstation-option')?.setAttribute('aria-describedby', 'playstation-warning-tooltip');
+        } else {
+            document.getElementById('playstation-option')?.removeAttribute('aria-describedby');
         }
     }
 
-    platformStatus.textContent = missing.length > 0
-        ? `Not imported yet: ${missing.join(', ')}. Totals include imported sources only.`
-        : currentPlatform === 'all'
-            ? 'Achievements from each platform are counted separately.'
-            : `${names[currentPlatform]} achievements only.`;
+    if (platformMenuNote !== null) {
+        const missing = players.filter((player) => player.platform_scores?.playstation?.imported !== true);
+        platformMenuNote.hidden = missing.length === 0;
+        platformMenuNote.textContent = missing.length > 0
+            ? `No PlayStation import for: ${missing.map((player) => player.name).join(', ')}.`
+            : '';
+    }
 }
 
 function sourceBadge(platform) {
-    const types = {
-        pc: ['PC', 'PC / Steam'],
-        xbox: ['X', 'Xbox'],
-        playstation: ['PS', 'PlayStation'],
-    };
-    const [label, title] = types[platform] ?? types.pc;
-    const source = Object.hasOwn(types, platform) ? platform : 'pc';
+    const source = platform === 'playstation' ? 'playstation' : 'steam';
+    const name = source === 'playstation' ? 'PlayStation' : 'Steam';
 
-    return `<span class="source-badge source-badge-${source}" title="${title}" aria-label="${title}">${label}</span>`;
+    return `<span class="source-badge" title="${name}" aria-label="${name}"><img src="/assets/platforms/${source}.svg" alt="" aria-hidden="true"></span>`;
 }
 
 function renderCompetitionNote(players, competition) {
@@ -279,8 +312,8 @@ function renderHero(players, competition, sync, skipAnimations = false, generati
                     <span>${completedLabel}</span>
                 </div>
                 <div class="mini-stat">
-                    <strong>${currentPlatform === 'xbox' || currentPlatform === 'playstation' ? '—' : `${numberFormatter.format(player.hours_played)}h`}</strong>
-                    <span>${currentPlatform === 'xbox' || currentPlatform === 'playstation' ? 'playtime not imported' : 'Steam playtime'}</span>
+                    <strong>${currentPlatform === 'playstation' ? '—' : `${numberFormatter.format(player.hours_played)}h`}</strong>
+                    <span>${currentPlatform === 'playstation' ? 'playtime not imported' : 'Steam playtime'}</span>
                 </div>
             </div>
         </article>
