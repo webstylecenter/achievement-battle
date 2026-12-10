@@ -806,8 +806,7 @@ function renderAchievementScore([left, right], settings) {
             <strong>${numberFormatter.format(player.battle_points)}</strong>
         </div>`;
 
-    document.getElementById('score-explanation').textContent =
-        `Game size threshold: ${settings.size_threshold} achievements · Completion bonus: ${settings.completion_bonus}%`;
+    // document.getElementById('score-explanation').textContent = ``;
     document.getElementById('points-row').innerHTML = `
         ${playerScore(left, 'left')}
         <div class="monthly-track" aria-hidden="true">
