@@ -892,94 +892,179 @@ h1 {
     text-align: center;
 }
 
-/* Platform selection and source identification */
-.platform-filter {
+
+/* Top-right Steam/PlayStation selector */
+.platform-switch {
+    position: absolute;
+    top: 1.5rem;
+    right: max(1.25rem, calc((100% - 1180px) / 2));
+    z-index: 20;
+}
+
+.platform-switch-toggle {
     display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
+    min-width: 100px;
+    height: 56px;
+    padding: 0.65rem 1rem;
     align-items: center;
-    gap: 0.4rem;
-    margin: 1.1rem auto 0.35rem;
-    padding: 0;
-    border: 0;
-}
-
-.platform-filter legend {
-    width: 100%;
-    margin-bottom: 0.35rem;
-    color: var(--muted);
-    font-size: 0.75rem;
-    font-weight: 700;
-    text-align: center;
-    text-transform: uppercase;
-}
-
-.platform-filter label {
-    position: relative;
+    justify-content: center;
+    gap: 0.75rem;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 999px;
+    background: rgba(7, 17, 31, 0.25);
+    color: #fff;
+    backdrop-filter: blur(12px);
     cursor: pointer;
 }
 
-.platform-filter input {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    opacity: 0;
+.platform-switch-toggle:hover,
+.platform-switch-toggle[aria-expanded="true"] {
+    background: rgba(22, 56, 90, 0.65);
+    border-color: rgba(255, 255, 255, 0.45);
 }
 
-.platform-filter span {
-    display: block;
-    padding: 0.5rem 0.85rem;
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    border-radius: 999px;
-    background: rgba(15, 27, 44, 0.75);
-    color: var(--muted);
-    font-size: 0.8rem;
-    font-weight: 750;
-}
-
-.platform-filter input:checked + span {
-    border-color: var(--gold);
-    background: rgba(255, 209, 102, 0.14);
-    color: #fff;
-}
-
-.platform-filter input:focus-visible + span {
-    outline: 2px solid var(--gold);
+.platform-switch-toggle:focus-visible,
+.platform-option:focus-visible {
+    outline: 2px solid #fff;
     outline-offset: 3px;
 }
 
-.platform-status {
-    min-height: 1.2em;
-    margin: 0 auto 0.4rem;
+.platform-switch-icons,
+.platform-option-icons {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.platform-switch-icons img {
+    width: 26px;
+    height: 26px;
+}
+
+.platform-chevron {
+    flex: none;
+    opacity: 0.8;
+    transition: transform 160ms ease;
+}
+
+.platform-switch-toggle[aria-expanded="true"] .platform-chevron {
+    transform: rotate(180deg);
+}
+
+.platform-menu {
+    position: absolute;
+    top: calc(100% + 0.6rem);
+    right: 0;
+    width: 260px;
+    padding: 0.45rem;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 18px;
+    background: rgba(13, 40, 71, 0.94);
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(20px);
+}
+
+.platform-menu[hidden],
+.platform-warning[hidden],
+.platform-menu-note[hidden] {
+    display: none;
+}
+
+.platform-option {
+    display: flex;
+    width: 100%;
+    min-height: 48px;
+    padding: 0.7rem 0.8rem;
+    align-items: center;
+    gap: 0.75rem;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: #fff;
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 700;
+    text-align: left;
+    cursor: pointer;
+}
+
+.platform-option:hover,
+.platform-option[aria-checked="true"] {
+    background: rgba(116, 179, 246, 0.16);
+}
+
+.platform-option-icons {
+    min-width: 50px;
+}
+
+.platform-option-icons img {
+    width: 22px;
+    height: 22px;
+}
+
+.platform-warning {
+    position: relative;
+    display: inline-flex;
+    margin-left: auto;
+    color: var(--gold);
+}
+
+.platform-warning-tooltip {
+    position: absolute;
+    top: calc(100% + 0.8rem);
+    right: -0.5rem;
+    z-index: 30;
+    display: none;
+    width: min(250px, 70vw);
+    padding: 0.7rem 0.85rem;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 10px;
+    background: #102f54;
+    box-shadow: var(--shadow);
+    color: #fff;
+    font-size: 0.77rem;
+    font-weight: 500;
+    line-height: 1.45;
+    text-align: left;
+    pointer-events: none;
+}
+
+.platform-warning:hover .platform-warning-tooltip,
+.platform-option:focus-visible .platform-warning-tooltip {
+    display: block;
+}
+
+.platform-menu-note {
+    margin: 0.4rem 0.5rem;
     color: var(--muted);
-    font-size: 0.72rem;
-    text-align: center;
+    font-size: 0.75rem;
+    line-height: 1.45;
 }
 
 .source-badge {
     display: inline-flex;
-    width: 1.7rem;
-    height: 1.45rem;
+    width: 1.75rem;
+    height: 1.5rem;
+    flex: none;
     align-items: center;
     justify-content: center;
-    flex: none;
-    margin-right: 0.3rem;
-    border: 1px solid currentColor;
-    border-radius: 5px;
-    font-size: 0.65rem;
-    font-weight: 900;
-    line-height: 1;
+    margin-right: 0.35rem;
     vertical-align: middle;
 }
 
-.source-badge-pc {
-    color: #80d5ff;
+.source-badge img {
+    width: 1.35rem;
+    height: 1.35rem;
 }
 
-.source-badge-xbox {
-    color: #90e7a3;
-}
+@media (max-width: 600px) {
+    .platform-switch {
+        top: 0.85rem;
+        right: 0.85rem;
+    }
 
-.source-badge-playstation {
-    color: #b7bbff;
+    .platform-switch-toggle {
+        min-width: 92px;
+        height: 50px;
+    }
 }
