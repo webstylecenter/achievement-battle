@@ -190,7 +190,7 @@ ddev composer phpcs
 
 ## Steam and PlayStation trophies
 
-The dashboard shows **Steam + PlayStation** achievements by default. The top-right transparent pill uses white Steam and PlayStation icons and opens a blue dropdown with **All platforms** and **PlayStation**. Achievements unlocked on both platforms count twice. PSN trophies count once regardless of grade. The monthly score, monthly history, recent games and rarity rankings all follow the selection.
+The dashboard shows **Steam + PlayStation** achievements by default. The top-right transparent pill uses white Steam and PlayStation icons and opens a blue dropdown with **All platforms**, **Steam** and **PlayStation**. Achievements unlocked on both platforms count twice. PSN trophies count once regardless of grade. The monthly score, monthly history, recent games and rarity rankings all follow the selection. **Steam** shows only PC achievements, while **PlayStation** shows only PSN trophies.
 
 The Xbox integration has been removed. Older `var/import/console-achievements.json` files may still contain `xbox` entries: PHP ignores them and the next **successful** PSN import drops them. **Do not delete or regenerate your production import file.** The same Node script path, output path and systemd service/timer names remain supported.
 
