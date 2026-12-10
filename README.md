@@ -188,106 +188,64 @@ ddev composer analyse
 ddev composer phpcs
 ```
 
-## PlayStation and Xbox achievements
+## Steam and PlayStation trophies
 
-The dashboard combines **Steam (PC), Xbox and PlayStation** achievements. An achievement earned on PC and Xbox counts twice in "All platforms". Each PlayStation trophy counts once, independent of its bronze/silver/gold/platinum grade. Xbox Gamerscore is **not** added to the achievement count.
+The dashboard shows **Steam + PlayStation** achievements by default. The top-right transparent pill uses white Steam and PlayStation icons and opens a blue dropdown with **All platforms** and **PlayStation**. Achievements unlocked on both platforms count twice. PSN trophies count once regardless of grade. The monthly score, monthly history, recent games and rarity rankings all follow the selection.
 
-A separate Node.js CLI importer fetches authorized console data using:
-- [psn-api](https://github.com/achievements-app/psn-api) for PlayStation trophies;
-- [OpenXBL](https://xbl.io/) for Xbox achievements.
+The Xbox integration has been removed. Older `var/import/console-achievements.json` files may still contain `xbox` entries: PHP ignores them and the next **successful** PSN import drops them. **Do not delete or regenerate your production import file.** The same Node script path, output path and systemd service/timer names remain supported.
 
-Both are unofficial integrations and may change or require access to the relevant profiles. You must have the players' consent. **The import is not part of the Steam refresh and runs with no console credentials in the webserver.**
+### PlayStation authentication
 
-### Initial setup
+The importer uses the unofficial [psn-api](https://github.com/achievements-app/psn-api) integration, which can require an NPSSO cookie from your own PlayStation account. Only import profiles with permission. Treat `PSN_NPSSO` and the refresh token as passwords. Never place either in `public/`, Git, an issue or a chat.
 
-Install Node.js **20.6 or newer**, then from the repository root:
+From the project directory:
 
 ```bash
 npm install --prefix tools/console-importer
 mkdir -p var/import
-cp .env.console.example .env.console
-chmod 600 .env.console
 ```
 
-Add the relevant values from `.env.console.example` to `.env.console`. Keep your Steam settings in `.env` and **move** any existing `PSN_*`, `OPENXBL_API_KEY` and `XBOX_*` entries out of `.env`:
+Configure `PSN_PETER_ONLINE_ID` / `PSN_FLORIAN_ONLINE_ID`, or `PSN_PETER_ACCOUNT_ID` / `PSN_FLORIAN_ACCOUNT_ID` (numeric IDs or `me` for the authenticated account). Set `PSN_NPSSO` for the initial authentication. A successful import saves a refresh token at `var/import/psn-tokens.json` with mode 0600.
 
-```dotenv
-# Use a signed-in PSN account whose trophy permissions allow viewing both players.
-PSN_NPSSO=
-PSN_PETER_ONLINE_ID=
-PSN_FLORIAN_ONLINE_ID=
-# Or use PSN_PETER_ACCOUNT_ID / PSN_FLORIAN_ACCOUNT_ID (numeric or "me")
+For new installations, store PlayStation credentials in a private `.env.console` (see `.env.console.example`), and keep Steam settings in `.env`. For production installations that have **not yet migrated**, PlayStation settings in the existing `.env` still work. You can move them later. The optional `.env.console` overrides matching values from `.env`.
 
-# OpenXBL account API key and both players' numeric Xbox XUIDs.
-OPENXBL_API_KEY=
-XBOX_PETER_GAMERTAG=
-XBOX_FLORIAN_GAMERTAG=
-# Or use XBOX_PETER_XUID / XBOX_FLORIAN_XUID
-```
-
-For PlayStation:
-1. Sign in to your **own** PlayStation account at [playstation.com](https://www.playstation.com/).
-2. In that same browser, open [Sony's NPSSO cookie endpoint](https://ca.account.sony.com/api/v1/ssocookie) and put the returned **NPSSO** in `.env.console`. **This is password-equivalent: never commit it, post it in issues, share it in chat or expose it in the browser.**
-3. Set `PSN_PETER_ONLINE_ID` and `PSN_FLORIAN_ONLINE_ID` to your PSN names. The importer resolves them through `makeUniversalSearch` using an **exact name match**. Alternatively use `PSN_*_ACCOUNT_ID` with a numeric ID, or `me` for whichever player is the authenticated account. The value `me` also works in `PSN_*_ONLINE_ID` and bypasses the Online ID search. Private trophy lists require that player's authorization or a privacy-setting change.
-4. The importer exchanges NPSSO for an access/refresh token and saves the **refresh token** privately in `var/import/psn-tokens.json` (mode 0600). After a successful first import, you can remove `PSN_NPSSO` from `.env.console`. When the refresh token expires, repeat authentication with your own NPSSO.
-
-For Xbox:
-1. Sign in to [OpenXBL](https://xbl.io/), obtain your own API key and store it as `OPENXBL_API_KEY` in `.env.console`.
-2. Set `XBOX_PETER_GAMERTAG` and `XBOX_FLORIAN_GAMERTAG` to your Xbox names. The importer uses OpenXBL search and accepts **only an exact gamertag match**. Alternatively configure numeric `XBOX_PETER_XUID` and `XBOX_FLORIAN_XUID`.
-3. Ensure OpenXBL can access their achievements. Check rate limits and data-sharing/privacy settings.
-
-If both an ID and a name are configured for one account, the ID takes precedence. Only configure the accounts/platforms you want to import. **Empty fields are skipped** and any existing other-platform import is preserved.
-
-Run manually from the project root (requires Node.js 20.6+ for `--env-file`):
+Run manually, compatible with both configurations (Node.js >= 20.6):
 
 ```bash
-node --env-file=.env.console tools/console-importer/sync.mjs
+if [ -f .env.console ]; then
+    node --env-file=.env --env-file=.env.console tools/console-importer/sync.mjs
+else
+    node --env-file=.env tools/console-importer/sync.mjs
+fi
 ```
 
-### Permissions on Ubuntu (one-time setup)
+The importer fetches and caches trophy details, then atomically writes `var/import/console-achievements.json`. A failed authentication/import leaves the previous successful file untouched. It records `_sync.playstation.peter` and `_sync.playstation.florian` as UTC ISO timestamps for successfully imported accounts.
 
-The console importer and PHP typically run as different Unix users. Configure a **shared read-only group** for the PHP process without exposing console credentials. The example below assumes the console importer runs as `peter` and PHP-FPM/Apache as `www-data`. Confirm the PHP worker user before applying these commands:
+### Sync status in the dropdown
+
+When **any imported PSN account** has not successfully refreshed for more than 24 hours, a small warning icon appears beside **PlayStation**. Hovering over it (or focusing the menu option) shows a tooltip explaining that synchronisation might have stopped, possibly due to an expired PSN token. This is a freshness warning, **not proof** that the token expired. Missing PSN accounts are identified separately in the menu.
+
+For older production imports **without** `_sync` metadata, the API uses the import file's modification time as a fallback. Once the updated importer completes successfully, exact per-player success times become available. An absent import continues to show Steam results and does not fabricate a PlayStation score.
+
+### File permissions on Ubuntu
+
+The Node importer and PHP worker typically run as different Unix users. The PlayStation credentials and refresh token must remain private to the importer, while the aggregated trophy JSON must be group-readable by PHP. Example for importer user `peter` and PHP user `www-data` (verify the actual worker user):
 
 ```bash
 cd /home/peter/domains/achievement
-
-# .env must contain ONLY Steam settings, not PSN or OpenXBL credentials.
-sudo chgrp www-data .env
-chmod 640 .env
-
-# The importer writes as peter, and the PHP worker needs read-only access.
 sudo chgrp www-data var/import
 chmod 2750 var/import
-
-# Existing import files created by older versions were owner-only.
 sudo chgrp www-data var/import/console-achievements.json
 chmod 640 var/import/console-achievements.json
-
-# Credentials and refresh tokens remain owner-only.
-chmod 600 .env.console
-chmod 600 var/import/psn-tokens.json
-
-sudo -u www-data test -r var/import/console-achievements.json && echo "Import is readable by PHP"
 ```
 
-The `2` in directory mode `2750` enables **setgid**, which ensures subsequent import files inherit the directory's `www-data` group. The importer writes achievement JSON with mode `0640` on each atomic update; it continues writing PSN refresh tokens with `0600`. Never grant the PHP user access to `.env.console` or `psn-tokens.json`.
+New imports use mode 0640, refresh tokens remain 0600. Setgid on the directory preserves the group across atomic replacements. If an old `.env` is unreadable by PHP, migrate PSN secrets into owner-only `.env.console` first, then make the Steam-only `.env` group-readable (`sudo chgrp www-data .env && chmod 640 .env`). Do not grant the PHP user access to `.env.console` or `psn-tokens.json`.
 
-`public/api.php` now logs/suppresses HTML PHP warnings instead of corrupting JSON. If the site shows an API error, check the PHP/Apache logs and verify the actual PHP worker user. A 500 response can also have other causes, so inspect the server error rather than assuming it is always a permission issue.
+### Scheduled import on Ubuntu
 
-The importer fetches all PSN titles and trophy groups and follows OpenXBL v3 achievement pagination. For unchanged PSN titles it reuses earlier trophy details to avoid needless API calls. It saves results to `var/import/console-achievements.json` outside the public directory.
-
-- **Atomic update:** if an API call fails, the existing `console-achievements.json` remains intact. No partial score is published.
-- **No credential leak:** neither the web API nor its response exposes tokens. The refresh token is owner-only (0600), while the imported achievement JSON is group-readable (0640) so PHP can display it without seeing the private console credentials.
-- **Old Xbox achievements:** achievements with no reliable unlock timestamp still count toward all-time totals. They are excluded from date-limited and monthly totals because their unlock month cannot be determined.
-- **Caching:** games that disappear from the API because of visibility changes may not appear in newly imported data; review account privacy settings if totals drop.
-- **No imported data:** the website continues showing Steam achievements and marks missing console sources instead of treating them as confirmed zeroes.
-
-### Scheduled console import on Ubuntu
-
-The repository includes a separate systemd service and timer. The service now reads **only** `.env.console`. Adjust the username/path/Node executable in `deploy/achievement-console-import.service` if they differ on your server:
+The existing `deploy/achievement-console-import.service` and timer names are preserved. The updated unit reads `.env` and optionally `.env.console`, so an older deployment requires no new environment file. Adjust the username/path/Node executable to your server.
 
 ```bash
-command -v node
 sudo cp deploy/achievement-console-import.service /etc/systemd/system/
 sudo cp deploy/achievement-console-import.timer /etc/systemd/system/
 sudo systemctl daemon-reload
@@ -296,9 +254,9 @@ sudo systemctl start achievement-console-import.service
 sudo journalctl -u achievement-console-import.service -n 80 --no-pager
 ```
 
-The console timer runs twice daily. The existing Steam timer stays unchanged. The importer is read independently by `/api.php` on each page request, so a separate PHP refresh is unnecessary.
+The timer runs twice daily. The existing Steam refresh does not change. The web API reads the import on each request; no additional PHP refresh is required.
 
-### Tests
+### Validation
 
 ```bash
 node --test tools/console-importer/sync.test.mjs
@@ -307,6 +265,6 @@ composer analyse
 composer phpcs
 ```
 
-For manual imports, the same schema remains supported; see `examples/console-achievements.example.json`. Every game has an `id`, `name`, optional HTTPS `image`, optional `total`, and an `achievements` array. Every unlocked achievement must have a unique ID per game. A timezone-aware ISO 8601 `unlocked_at` is used for monthly and date-scoped totals; it is optional for historical achievements where the provider does not supply the actual unlock time. Optional `rarity_percentage` (0–100) enables rare achievement entries.
+Manual imports still use the schema from `examples/console-achievements.example.json`. Games have an ID, name, optional HTTPS artwork, total and earned trophy records. A timezone-aware `unlocked_at` supports monthly totals; optional `rarity_percentage` supports rarity display. A trophy without an unlock timestamp can count toward all-time totals, but not a specific month.
 
-**Limitations:** PSN and OpenXBL are not officially supported by Sony/Microsoft as a general public achievement API. Initial trophy import may require substantial API calls. Never use another player's authentication tokens without their consent.
+The two white platform logos are from [Simple Icons](https://simpleicons.org/) (CC0); the icons are stored locally under `public/assets/platforms/`.
