@@ -7,8 +7,8 @@
     <title>Achievement Battle</title>
     <link rel="preconnect" href="https://cdn.akamai.steamstatic.com">
     <link rel="preconnect" href="https://avatars.fastly.steamstatic.com">
-    <link rel="stylesheet" href="/assets/app.css">
-    <link rel="stylesheet" href="/assets/monthly-battle.css">
+    <link rel="stylesheet" href="/assets/app.css?v=<?= hash_file('sha256', __DIR__ . '/assets/app.css') ?>">
+    <link rel="stylesheet" href="/assets/monthly-battle.css?v=<?= hash_file('sha256', __DIR__ . '/assets/monthly-battle.css') ?>">
 </head>
 <body>
     <main>
