@@ -83,7 +83,7 @@ platformToggle?.addEventListener('click', () => {
 platformMenu?.addEventListener('click', (event) => {
     const option = event.target instanceof Element ? event.target.closest('[data-platform]') : null;
 
-    if (!option || !['all', 'playstation'].includes(option.dataset.platform)) {
+    if (!option || !['all', 'pc', 'playstation'].includes(option.dataset.platform)) {
         return;
     }
 
@@ -180,7 +180,7 @@ function displayPlayers(players) {
     return players.map((player) => {
         const sources = player.platform_scores ?? {pc: player};
 
-        const keys = currentPlatform === 'all' ? ['pc', 'playstation'] : ['playstation'];
+        const keys = currentPlatform === 'all' ? ['pc', 'playstation'] : [currentPlatform];
         const selected = keys.map((key) => sources[key]).filter(Boolean);
         const sum = (field) => selected.reduce((total, source) => total + Number(source[field] ?? 0), 0);
         const rare = selected.flatMap((source) => source.rare_achievements ?? []);
@@ -197,7 +197,7 @@ function displayPlayers(players) {
             lifetime_completed_games: sum('lifetime_completed_games'),
             games_with_achievements: sum('games_with_achievements'),
             monthly_achievement_count: sum('monthly_achievement_count'),
-            hours_played: currentPlatform === 'all'
+            hours_played: currentPlatform !== 'playstation'
                 ? Number(sources.pc?.hours_played ?? 0)
                 : 0,
             rare_achievements: rare.slice(0, 10),
@@ -213,6 +213,10 @@ function filteredMonthlyHistory(data) {
 
     if (currentPlatform === 'playstation') {
         return playstation;
+    }
+
+    if (currentPlatform === 'pc') {
+        return pc;
     }
 
     return pc.map((row, index) => {
@@ -231,11 +235,14 @@ function renderPlatformMenu(players, sync) {
         return;
     }
 
-    const allSelected = currentPlatform === 'all';
-    platformSwitchIcons.innerHTML = allSelected
+    platformSwitchIcons.innerHTML = currentPlatform === 'all'
         ? '<img src="/assets/platforms/steam.svg" alt=""><img src="/assets/platforms/playstation.svg" alt="">'
-        : '<img src="/assets/platforms/playstation.svg" alt="">';
-    platformToggle.setAttribute('aria-label', `Select platform: ${allSelected ? 'All platforms' : 'PlayStation'}`);
+        : currentPlatform === 'pc'
+            ? '<img src="/assets/platforms/steam.svg" alt="">'
+            : '<img src="/assets/platforms/playstation.svg" alt="">';
+    const platformLabel = currentPlatform === 'all' ? 'All platforms'
+        : currentPlatform === 'pc' ? 'Steam' : 'PlayStation';
+    platformToggle.setAttribute('aria-label', `Select platform: ${platformLabel}`);
 
     platformMenu.querySelectorAll('[data-platform]').forEach((option) => {
         option.setAttribute('aria-checked', String(option.dataset.platform === currentPlatform));
