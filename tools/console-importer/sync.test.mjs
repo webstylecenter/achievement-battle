@@ -3,7 +3,7 @@ import test from 'node:test';
 import { mkdtemp, stat, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { psnGame, xboxGames, resolvePsnOnlineId, resolveXboxGamertag, writePrivateJson } from './sync.mjs';
+import { psnGame, resolvePsnOnlineId, preparePlayStationImport, writePrivateJson } from './sync.mjs';
 
 test('PlayStation converts earned trophies with IDs, dates and rarity', () => {
     const title = {
@@ -33,50 +33,6 @@ test('PlayStation converts earned trophies with IDs, dates and rarity', () => {
     ]);
 });
 
-test('Xbox converts completed achievements and deduplicates titles', () => {
-    const games = xboxGames([
-        {
-            id: '1',
-            titleAssociations: [{ id: 556, name: 'Sample game' }],
-            name: 'One',
-            progressState: 'Achieved',
-            progression: { timeUnlocked: '2026-11-20T08:00:00.0000000Z' },
-        },
-        {
-            id: '2',
-            titleAssociations: [{ id: 556, name: 'Sample game' }],
-            name: 'Two',
-            progressState: 'NotStarted',
-        },
-        {
-            id: '1',
-            titleAssociations: [{ id: 556, name: 'Sample game' }],
-            name: 'Duplicate page entry',
-            progressState: 'Achieved',
-        },
-    ]);
-
-    assert.equal(games.length, 1);
-    assert.equal(games[0].id, '556');
-    assert.equal(games[0].total, 2);
-    assert.deepEqual(games[0].achievements, [
-        { id: '1', name: 'One', unlocked_at: '2026-11-20T08:00:00.000Z' },
-    ]);
-});
-
-test('Xbox preserves older unlocks without a timestamp for lifetime counts', () => {
-    const games = xboxGames([
-        {
-            id: '56',
-            titleAssociations: [{ id: '123', name: 'Legacy game' }],
-            progressState: 'Achieved',
-            name: 'Undated achievement',
-        },
-    ]);
-
-    assert.deepEqual(games[0].achievements, [{ id: '56', name: 'Undated achievement' }]);
-});
-
 test('PlayStation Online ID lookup requires an exact match', async () => {
     const psn = {
         makeUniversalSearch: async () => ({
@@ -102,19 +58,31 @@ test('PlayStation uses the authenticated account for Online ID me without search
     assert.equal(await resolvePsnOnlineId(psn, {}, 'ME'), 'me');
 });
 
-test('Xbox gamertag lookup rejects fuzzy matches', async () => {
-    const request = async () => ({
-        ok: true,
-        json: async () => ({ code: 200, content: {
-            people: [
-                { gamertag: 'PlayerABC', xuid: '2533274792093122' },
-                { gamertag: 'Player', xuid: '2533274792093123' },
-            ],
-        } }),
+test('legacy imports retain PlayStation data but drop Xbox and keep sync timestamps', () => {
+    const current = {
+        peter: {
+            playstation: [{ id: 'existing', achievements: [] }],
+            xbox: [{ id: 'old-xbox' }],
+        },
+        florian: { xbox: [] },
+        _sync: { playstation: { peter: '2026-12-10T12:00:00.000Z' } },
+    };
+
+    const next = preparePlayStationImport(current);
+
+    assert.deepEqual(next.peter.playstation, current.peter.playstation);
+    assert.deepEqual(next.florian, {});
+    assert.deepEqual(next._sync.playstation, current._sync.playstation);
+    assert.equal('xbox' in next.peter, false);
+});
+
+test('older PlayStation imports without sync metadata are accepted', () => {
+    const next = preparePlayStationImport({
+        peter: { playstation: [{ id: 'legacy', achievements: [] }] },
     });
 
-    assert.equal(await resolveXboxGamertag('player', 'test-key', request), '2533274792093123');
-    await assert.rejects(() => resolveXboxGamertag('NoMatch', 'test-key', request), /exact XUID/);
+    assert.equal(next.peter.playstation[0].id, 'legacy');
+    assert.deepEqual(next._sync.playstation, {});
 });
 
 test('console imports are group-readable but PSN tokens remain private', async () => {
