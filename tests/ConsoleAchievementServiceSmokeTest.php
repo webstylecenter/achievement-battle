@@ -34,18 +34,14 @@ PHP,
     $now = (new DateTimeImmutable('now', new DateTimeZone('Europe/Amsterdam')))->format(DATE_ATOM);
     $prior = $previous->modify('+12 hours')->format(DATE_ATOM);
     $import = [
+        '_sync' => ['playstation' => [
+            'peter' => $now,
+            'florian' => $now,
+        ]],
         'peter' => [
+            // Legacy production files can still contain Xbox data, but it must not affect scores.
             'xbox' => [
-                [
-                    'id' => 'same-game',
-                    'name' => 'A game',
-                    'total' => 3,
-                    'achievements' => [
-                        ['id' => 'same-achievement', 'unlocked_at' => $now, 'rarity_percentage' => 3.2],
-                        ['id' => 'other-achievement', 'unlocked_at' => $prior],
-                        ['id' => 'undated-achievement'],
-                    ],
-                ],
+                ['id' => 'legacy-xbox', 'total' => 1, 'achievements' => [['id' => 'ignored']]],
             ],
             'playstation' => [
                 [
@@ -59,7 +55,7 @@ PHP,
                 ],
             ],
         ],
-        'florian' => ['xbox' => [], 'playstation' => []],
+        'florian' => ['playstation' => []],
     ];
 
     file_put_contents(
@@ -114,21 +110,43 @@ PHP,
 
     if (
         $peter['pc']['achievement_count'] !== 10
-        || $peter['xbox']['achievement_count'] !== 3
         || $peter['playstation']['achievement_count'] !== 1
-        || $peter['xbox']['monthly_achievement_count'] !== 1
         || $peter['playstation']['monthly_achievement_count'] !== 1
-        || $peter['xbox']['lifetime_completed_games'] !== 1
         || $peter['playstation']['lifetime_completed_games'] !== 1
-        || $florian['xbox']['achievement_count'] !== 0
-        || $florian['xbox']['imported'] !== true
-        || $result['platform_monthly_histories']['xbox'][0]['players']['peter'] !== 1
+        || $florian['playstation']['imported'] !== true
+        || array_key_exists('xbox', $peter)
+        || array_key_exists('xbox', $result['platform_monthly_histories'])
         || $result['platform_monthly_histories']['playstation'][0]['players']['peter'] !== 0
+        || $result['playstation_sync']['stale'] !== false
     ) {
-        throw new RuntimeException('Cross-platform achievement aggregation failed.');
+        throw new RuntimeException('PlayStation aggregation or legacy import support failed.');
     }
 
-    fwrite(STDOUT, "Console achievement aggregation smoke test passed.\n");
+    $import['_sync']['playstation']['peter'] = $previous->format(DATE_ATOM);
+    file_put_contents(
+        $directory . '/var/import/console-achievements.json',
+        json_encode($import, JSON_THROW_ON_ERROR),
+    );
+    $stale = (new ConsoleAchievementService(new AppConfig($directory)))->enrich($snapshot);
+
+    if ($stale['playstation_sync']['stale'] !== true) {
+        throw new RuntimeException('Stale PlayStation account was not detected.');
+    }
+
+    unset($import['_sync']);
+    file_put_contents(
+        $directory . '/var/import/console-achievements.json',
+        json_encode($import, JSON_THROW_ON_ERROR),
+    );
+    touch($directory . '/var/import/console-achievements.json', time() - 172800);
+    clearstatcache(true, $directory . '/var/import/console-achievements.json');
+    $legacy = (new ConsoleAchievementService(new AppConfig($directory)))->enrich($snapshot);
+
+    if ($legacy['playstation_sync']['stale'] !== true) {
+        throw new RuntimeException('Legacy import file age fallback failed.');
+    }
+
+    fwrite(STDOUT, "PlayStation achievement aggregation smoke test passed.\n");
 } finally {
     @unlink($directory . '/var/import/console-achievements.json');
     @unlink($directory . '/config/config.php');
