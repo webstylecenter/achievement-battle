@@ -16,6 +16,17 @@ const confetti = document.getElementById('confetti');
 const leftPortrait = document.getElementById('left-portrait');
 const rightPortrait = document.getElementById('right-portrait');
 const gameFallbackImage = '/assets/game-fallback.svg';
+const platformSwitch = document.getElementById('platform-switch');
+const platformToggle = document.getElementById('platform-toggle');
+const platformMenu = document.getElementById('platform-menu');
+const platformSwitchIcons = document.getElementById('platform-switch-icons');
+const platformWarning = document.getElementById('playstation-warning');
+const platformWarningTooltip = document.getElementById('playstation-warning-tooltip');
+const platformMenuNote = document.getElementById('platform-menu-note');
+const sharedGamesSection = document.getElementById('shared-games-section');
+let currentPlatform = 'all';
+let battleData = null;
+let renderId = 0;
 
 const numberFormatter = new Intl.NumberFormat('nl-NL');
 const dateFormatter = new Intl.DateTimeFormat('nl-NL', {
@@ -36,7 +47,14 @@ triggerVersusIntro();
 
 fetch('/api.php', { cache: 'no-store' })
     .then(async (response) => {
-        const data = await response.json();
+        const body = await response.text();
+        let data;
+
+        try {
+            data = JSON.parse(body);
+        } catch {
+            throw new Error('The API returned invalid JSON. Check the PHP error logs.');
+        }
 
         if (!response.ok) {
             throw new Error(data.hint ? `${data.error} ${data.hint}` : data.error);
@@ -44,10 +62,65 @@ fetch('/api.php', { cache: 'no-store' })
 
         return data;
     })
-    .then(renderBattle)
+    .then((data) => {
+        battleData = data;
+        renderBattle(data);
+    })
     .catch((error) => {
         battleGrid.innerHTML = `<div class="error-card"><strong>Battle data is not ready.</strong><p>${escapeHtml(error.message)}</p></div>`;
     });
+
+platformToggle?.addEventListener('click', () => {
+    const opening = platformMenu.hidden;
+    platformMenu.hidden = !opening;
+    platformToggle.setAttribute('aria-expanded', String(opening));
+
+    if (opening) {
+        platformMenu.querySelector('[aria-checked="true"]')?.focus();
+    }
+});
+
+platformMenu?.addEventListener('click', (event) => {
+    const option = event.target instanceof Element ? event.target.closest('[data-platform]') : null;
+
+    if (!option || !['all', 'pc', 'playstation'].includes(option.dataset.platform)) {
+        return;
+    }
+
+    currentPlatform = option.dataset.platform;
+    platformMenu.hidden = true;
+    platformToggle.setAttribute('aria-expanded', 'false');
+    platformToggle.focus();
+
+    if (battleData !== null) {
+        renderBattle(battleData, true);
+    }
+});
+
+platformMenu?.addEventListener('keydown', (event) => {
+    const options = [...platformMenu.querySelectorAll('[data-platform]')];
+    const index = options.indexOf(document.activeElement);
+
+    if (event.key === 'Escape') {
+        event.preventDefault();
+        platformMenu.hidden = true;
+        platformToggle.setAttribute('aria-expanded', 'false');
+        platformToggle.focus();
+    } else if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
+        event.preventDefault();
+        const next = event.key === 'Home' ? 0
+            : event.key === 'End' ? options.length - 1
+                : (index + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length;
+        options[next]?.focus();
+    }
+});
+
+document.addEventListener('click', (event) => {
+    if (platformSwitch && !platformSwitch.contains(event.target) && platformMenu && !platformMenu.hidden) {
+        platformMenu.hidden = true;
+        platformToggle.setAttribute('aria-expanded', 'false');
+    }
+});
 
 function triggerVersusIntro() {
     if (reducedMotion || battleHero === null) {
@@ -63,8 +136,9 @@ function triggerVersusIntro() {
     }, 1550);
 }
 
-function renderBattle(data) {
-    const players = data.players ?? [];
+function renderBattle(data, skipAnimations = false) {
+    const players = displayPlayers(data.players ?? []);
+    const generation = ++renderId;
     const competition = data.competition ?? {};
 
     if (players.length !== 2) {
@@ -79,19 +153,129 @@ function renderBattle(data) {
         rightPortrait.src = players[1].fighter_image;
     }
 
+    renderPlatformMenu(data.players ?? [], data.playstation_sync ?? {});
     renderCompetitionNote(players, competition);
-    renderHero(players, competition, data.sync ?? {});
-    renderMonthlyBattle(players, data.monthly_competition ?? {}, data.sync ?? {});
-    renderMonthlyHistory(data.monthly_history ?? [], players);
+    renderHero(players, competition, data.sync ?? {}, skipAnimations, generation);
+    renderMonthlyBattle(players, data.monthly_competition ?? {}, data.sync ?? {}, skipAnimations, generation);
+    renderMonthlyHistory(filteredMonthlyHistory(data), players);
     renderStats(players, competition);
     renderRecent(players);
-    renderShared(players, data.shared_games ?? []);
+    if (sharedGamesSection !== null) {
+        sharedGamesSection.hidden = currentPlatform === 'playstation';
+    }
+
+    if (sharedGamesSection === null || !sharedGamesSection.hidden) {
+        renderShared(players, data.shared_games ?? []);
+    }
     renderRare(players);
     renderExcluded(data.excluded_games ?? []);
 
     if (data.generated_at) {
         snapshotTime.textContent = `Data refreshed: ${dateFormatter.format(new Date(data.generated_at))}`;
     }
+}
+
+
+function displayPlayers(players) {
+    return players.map((player) => {
+        const sources = player.platform_scores ?? {pc: player};
+
+        const keys = currentPlatform === 'all' ? ['pc', 'playstation'] : [currentPlatform];
+        const selected = keys.map((key) => sources[key]).filter(Boolean);
+        const sum = (field) => selected.reduce((total, source) => total + Number(source[field] ?? 0), 0);
+        const rare = selected.flatMap((source) => source.rare_achievements ?? []);
+        const recent = selected.flatMap((source) => source.recent_games ?? []);
+
+        rare.sort((a, b) => Number(a.percentage) - Number(b.percentage));
+        recent.sort((a, b) => Number(b.last_played ?? 0) - Number(a.last_played ?? 0));
+
+        return {
+            ...player,
+            achievement_count: sum('achievement_count'),
+            lifetime_achievement_count: sum('lifetime_achievement_count'),
+            completed_games: sum('completed_games'),
+            lifetime_completed_games: sum('lifetime_completed_games'),
+            games_with_achievements: sum('games_with_achievements'),
+            monthly_achievement_count: sum('monthly_achievement_count'),
+            hours_played: currentPlatform !== 'playstation'
+                ? Number(sources.pc?.hours_played ?? 0)
+                : 0,
+            rare_achievements: rare.slice(0, 10),
+            recent_games: recent.slice(0, 4),
+        };
+    });
+}
+
+function filteredMonthlyHistory(data) {
+    const history = data.platform_monthly_histories ?? {};
+    const pc = history.pc ?? data.monthly_history ?? [];
+    const playstation = history.playstation ?? [];
+
+    if (currentPlatform === 'playstation') {
+        return playstation;
+    }
+
+    if (currentPlatform === 'pc') {
+        return pc;
+    }
+
+    return pc.map((row, index) => {
+        const players = { ...row.players };
+
+        for (const key of Object.keys(players)) {
+            players[key] += Number(playstation[index]?.players?.[key] ?? 0);
+        }
+
+        return { ...row, players };
+    });
+}
+
+function renderPlatformMenu(players, sync) {
+    if (platformMenu === null || platformSwitchIcons === null) {
+        return;
+    }
+
+    platformSwitchIcons.innerHTML = currentPlatform === 'all'
+        ? '<img src="/assets/platforms/steam.svg" alt=""><img src="/assets/platforms/playstation.svg" alt="">'
+        : currentPlatform === 'pc'
+            ? '<img src="/assets/platforms/steam.svg" alt="">'
+            : '<img src="/assets/platforms/playstation.svg" alt="">';
+    const platformLabel = currentPlatform === 'all' ? 'All platforms'
+        : currentPlatform === 'pc' ? 'Steam' : 'PlayStation';
+    platformToggle.setAttribute('aria-label', `Select platform: ${platformLabel}`);
+
+    platformMenu.querySelectorAll('[data-platform]').forEach((option) => {
+        option.setAttribute('aria-checked', String(option.dataset.platform === currentPlatform));
+    });
+
+    if (platformWarning !== null && platformWarningTooltip !== null) {
+        platformWarning.hidden = sync.stale !== true;
+
+        if (sync.stale === true) {
+            const lastSuccess = sync.last_success_at
+                ? dateFormatter.format(new Date(sync.last_success_at))
+                : 'unknown';
+            platformWarningTooltip.textContent = `PlayStation data may be out of date (last recorded import: ${lastSuccess}). Check the sync service and PSN token if it has been over 24 hours.`;
+            document.getElementById('playstation-option')?.setAttribute('aria-describedby', 'playstation-warning-tooltip');
+        } else {
+            document.getElementById('playstation-option')?.removeAttribute('aria-describedby');
+        }
+    }
+
+    if (platformMenuNote !== null) {
+        const missing = players.filter((player) => player.platform_scores?.playstation?.imported !== true);
+        platformMenuNote.hidden = missing.length === 0;
+        platformMenuNote.textContent = missing.length > 0
+            ? `No PlayStation import for: ${missing.map((player) => player.name).join(', ')}.`
+            : '';
+    }
+}
+
+function sourceBadge(platform) {
+    const source = platform === 'playstation' ? 'playstation' : 'steam';
+    const name = source === 'playstation' ? 'PlayStation' : 'Steam';
+
+    return `<span class="source-badge" title="${name}" aria-label="${name}"><img src="/assets/platforms/${source}.svg" alt="" aria-hidden="true"></span>`;
 }
 
 function renderCompetitionNote(players, competition) {
@@ -107,7 +291,7 @@ function renderCompetitionNote(players, competition) {
         : `Battle score counts achievements unlocked since ${startDate}.`;
 }
 
-function renderHero(players, competition, sync) {
+function renderHero(players, competition, sync, skipAnimations = false, generation = renderId) {
     const maxAchievements = Math.max(...players.map((player) => player.achievement_count), 1);
     const counterLabel = competition.starts_at ? 'achievements since battle start' : 'counted achievements';
     const completedLabel = competition.starts_at ? 'perfect games since start' : 'perfect games';
@@ -135,8 +319,8 @@ function renderHero(players, competition, sync) {
                     <span>${completedLabel}</span>
                 </div>
                 <div class="mini-stat">
-                    <strong>${numberFormatter.format(player.hours_played)}h</strong>
-                    <span>included playtime</span>
+                    <strong>${currentPlatform === 'playstation' ? '—' : `${numberFormatter.format(player.hours_played)}h`}</strong>
+                    <span>${currentPlatform === 'playstation' ? 'playtime not imported' : 'Steam playtime'}</span>
                 </div>
             </div>
         </article>
@@ -144,12 +328,16 @@ function renderHero(players, competition, sync) {
 
     installImageFallbacks(battleGrid);
 
-    const duration = reducedMotion ? 50 : 2000;
-    const delay = reducedMotion ? 0 : 700;
+    const duration = reducedMotion || skipAnimations ? 50 : 2000;
+    const delay = reducedMotion || skipAnimations ? 0 : 700;
     const counters = [...document.querySelectorAll('.counter')];
     const fills = [...document.querySelectorAll('.progress-fill')];
 
     window.setTimeout(() => {
+        if (generation !== renderId) {
+            return;
+        }
+
         fills.forEach((fill) => {
             fill.animate(
                 [{ width: '0%' }, { width: `${fill.dataset.width}%` }],
@@ -160,6 +348,10 @@ function renderHero(players, competition, sync) {
         const startedAt = performance.now();
 
         function tick(now) {
+            if (generation !== renderId) {
+                return;
+            }
+
             const rawProgress = Math.min((now - startedAt) / duration, 1);
             const acceleratedProgress = rawProgress * rawProgress * rawProgress;
 
@@ -178,14 +370,14 @@ function renderHero(players, competition, sync) {
                 return;
             }
 
-            revealWinner(players);
+            revealWinner(players, !skipAnimations);
         }
 
         requestAnimationFrame(tick);
     }, delay);
 }
 
-function renderMonthlyBattle(players, competition, sync) {
+function renderMonthlyBattle(players, competition, sync, skipAnimations = false, generation = renderId) {
     const battle = document.getElementById('monthly-battle');
     const range = document.getElementById('monthly-range');
     const leftName = document.getElementById('monthly-left-name');
@@ -238,13 +430,21 @@ function renderMonthlyBattle(players, competition, sync) {
 
     battle.hidden = false;
 
-    const delay = reducedMotion ? 0 : 700;
-    const duration = reducedMotion ? 50 : 2000;
+    const delay = reducedMotion || skipAnimations ? 0 : 700;
+    const duration = reducedMotion || skipAnimations ? 50 : 2000;
 
     window.setTimeout(() => {
+        if (generation !== renderId) {
+            return;
+        }
+
         const startedAt = performance.now();
 
         function tick(now) {
+            if (generation !== renderId) {
+                return;
+            }
+
             const rawProgress = Math.min((now - startedAt) / duration, 1);
             const progress = rawProgress * rawProgress * rawProgress;
             const currentLeftPercent = 50 + ((leftTargetPercent - 50) * progress);
@@ -352,15 +552,15 @@ function renderMonthlyHistory(rows, players) {
     toggle.setAttribute('aria-expanded', 'false');
     toggle.setAttribute('aria-label', 'Show previous months');
 
-    toggle.addEventListener('click', () => {
+    toggle.onclick = () => {
         const expanded = toggle.getAttribute('aria-expanded') === 'true';
         container.hidden = expanded;
         toggle.setAttribute('aria-expanded', String(!expanded));
         toggle.setAttribute('aria-label', `${expanded ? 'Show' : 'Hide'} previous months`);
-    });
+    };
 }
 
-function revealWinner(players) {
+function revealWinner(players, showConfetti = true) {
     const [left, right] = players;
 
     if (left.achievement_count === right.achievement_count) {
@@ -376,7 +576,7 @@ function revealWinner(players) {
     winnerBanner.textContent = `${winner.name} leads by ${numberFormatter.format(lead)} achievements.`;
     winnerBanner.hidden = false;
 
-    if (!reducedMotion) {
+    if (!reducedMotion && showConfetti) {
         launchConfetti(winner.key);
     }
 }
@@ -421,7 +621,11 @@ function renderStats(players, competition) {
             ['Included playtime', left.hours_played, right.hours_played, (value) => `${numberFormatter.format(value)}h`],
         ];
 
-    statsGrid.innerHTML = metrics.map(([label, leftValue, rightValue, formatter]) => `
+    const visibleMetrics = metrics.filter(([label]) => (
+        (currentPlatform === 'pc' || currentPlatform === 'all') || label !== 'Included playtime'
+    ));
+
+    statsGrid.innerHTML = visibleMetrics.map(([label, leftValue, rightValue, formatter]) => `
         <article class="stat-card">
             <div class="stat-title">${label}</div>
             <div class="stat-comparison">
@@ -446,8 +650,10 @@ function renderRecent(players) {
                     <div class="game-card">
                         <img src="${escapeAttribute(game.image)}" data-fallback="${escapeAttribute(game.icon)}" data-final-fallback="${gameFallbackImage}" alt="" loading="lazy">
                         <div class="game-card-body">
-                            <strong>${escapeHtml(game.name)}</strong>
-                            <span>${numberFormatter.format(game.hours)} hours total</span>
+                            <strong>${sourceBadge(game.platform ?? 'pc')} ${escapeHtml(game.name)}</strong>
+                            <span>${game.hours === null
+                                ? 'Last achievement: ' + dateFormatter.format(new Date(Number(game.last_played) * 1000))
+                                : numberFormatter.format(game.hours) + ' hours total'}</span>
                         </div>
                     </div>
                 `).join('') || '<p>No recent games available.</p>'}
@@ -521,7 +727,7 @@ function renderRare(players) {
                     <div class="rare-item">
                         <img src="${escapeAttribute(achievement.game_image)}" data-final-fallback="${gameFallbackImage}" alt="" loading="lazy">
                         <div>
-                            <strong>${escapeHtml(achievement.name)}</strong>
+                            <strong>${sourceBadge(achievement.platform ?? 'pc')} ${escapeHtml(achievement.name)}</strong>
                             <span>${escapeHtml(achievement.game_name)}</span>
                         </div>
                         <div class="rarity-percent">${Number(achievement.percentage).toFixed(1)}%</div>

@@ -13,6 +13,31 @@
 <body>
     <main>
         <section class="hero" id="battle-hero" aria-labelledby="battle-title">
+            <div class="platform-switch" id="platform-switch">
+                <button class="platform-switch-toggle" id="platform-toggle" type="button" aria-label="Select platform: All platforms" aria-haspopup="menu" aria-expanded="false" aria-controls="platform-menu">
+                    <span class="platform-switch-icons" id="platform-switch-icons" aria-hidden="true"><img src="/assets/platforms/steam.svg" alt="" aria-hidden="true"><img src="/assets/platforms/playstation.svg" alt="" aria-hidden="true"></span>
+                    <svg class="platform-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+                <div class="platform-menu" id="platform-menu" role="menu" aria-label="Choose platform" hidden>
+                    <button class="platform-option" type="button" role="menuitemradio" aria-checked="true" data-platform="all">
+                        <span class="platform-option-icons" aria-hidden="true"><img src="/assets/platforms/steam.svg" alt="" aria-hidden="true"><img src="/assets/platforms/playstation.svg" alt="" aria-hidden="true"></span>
+                        <span>All platforms</span>
+                    </button>
+                    <button class="platform-option" type="button" role="menuitemradio" aria-checked="false" data-platform="pc">
+                        <span class="platform-option-icons" aria-hidden="true"><img src="/assets/platforms/steam.svg" alt=""></span>
+                        <span>Steam</span>
+                    </button>
+                    <button class="platform-option" id="playstation-option" type="button" role="menuitemradio" aria-checked="false" data-platform="playstation">
+                        <span class="platform-option-icons" aria-hidden="true"><img src="/assets/platforms/playstation.svg" alt=""></span>
+                        <span>PlayStation</span>
+                        <span class="platform-warning" id="playstation-warning" hidden>
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m12 3 10 18H2L12 3Z"/><path d="M12 9v5"/><path d="M12 18h.01"/></svg>
+                            <span class="platform-warning-tooltip" role="tooltip" id="playstation-warning-tooltip"></span>
+                        </span>
+                    </button>
+                    <p class="platform-menu-note" id="platform-menu-note" hidden></p>
+                </div>
+            </div>
             <div class="versus-portraits" aria-hidden="true">
                 <div class="portrait-panel portrait-panel-left">
                     <img id="left-portrait" src="/assets/fighters/peter.webp" alt="">
@@ -24,7 +49,7 @@
             </div>
             <div class="hero-backdrop"></div>
             <div class="hero-content">
-                <p class="eyebrow">Steam Achievement Battle</p>
+                <p class="eyebrow">Achievement Battle</p>
                 <h1 id="battle-title">Peter vs Florian</h1>
                 <p class="hero-intro">One scoreboard. Every counted achievement. No mercy.</p>
                 <p class="competition-note" id="competition-note"></p>
@@ -95,7 +120,7 @@
             <div class="recent-columns" id="recent-games"></div>
         </section>
 
-        <section class="section">
+        <section class="section" id="shared-games-section">
             <div class="section-heading">
                 <p class="eyebrow">Recent shared games</p>
                 <h2>Unfinished games both players have played</h2>

@@ -6,7 +6,7 @@ A one-page PHP dashboard that compares the Steam achievements of Peter van Dam a
 
 - Full-screen battle reveal with animated counters and progress bars.
 - Tekken-style intro: both fighter portraits slide in from the sides and collide with an impact/shake effect.
-- 4.2-second accelerating score reveal and winner confetti.
+- 2-second accelerating score reveal and winner confetti.
 - A battle score that can start at a configured date or at a player's Steam account creation date.
 - Lifetime achievement totals after exclusions for comparison/debugging.
 - Perfect-game counts derived from the achievement data returned by Steam.
@@ -187,3 +187,84 @@ Then:
 ddev composer analyse
 ddev composer phpcs
 ```
+
+## Steam and PlayStation trophies
+
+The dashboard shows **Steam + PlayStation** achievements by default. The top-right transparent pill uses white Steam and PlayStation icons and opens a blue dropdown with **All platforms**, **Steam** and **PlayStation**. Achievements unlocked on both platforms count twice. PSN trophies count once regardless of grade. The monthly score, monthly history, recent games and rarity rankings all follow the selection. **Steam** shows only PC achievements, while **PlayStation** shows only PSN trophies.
+
+The Xbox integration has been removed. Older `var/import/console-achievements.json` files may still contain `xbox` entries: PHP ignores them and the next **successful** PSN import drops them. **Do not delete or regenerate your production import file.** The same Node script path, output path and systemd service/timer names remain supported.
+
+### PlayStation authentication
+
+The importer uses the unofficial [psn-api](https://github.com/achievements-app/psn-api) integration, which can require an NPSSO cookie from your own PlayStation account. Only import profiles with permission. Treat `PSN_NPSSO` and the refresh token as passwords. Never place either in `public/`, Git, an issue or a chat.
+
+From the project directory:
+
+```bash
+npm install --prefix tools/console-importer
+mkdir -p var/import
+```
+
+Configure `PSN_PETER_ONLINE_ID` / `PSN_FLORIAN_ONLINE_ID`, or `PSN_PETER_ACCOUNT_ID` / `PSN_FLORIAN_ACCOUNT_ID` (numeric IDs or `me` for the authenticated account). Set `PSN_NPSSO` for the initial authentication. A successful import saves a refresh token at `var/import/psn-tokens.json` with mode 0600.
+
+For new installations, store PlayStation credentials in a private `.env.console` (see `.env.console.example`), and keep Steam settings in `.env`. For production installations that have **not yet migrated**, PlayStation settings in the existing `.env` still work. You can move them later. The optional `.env.console` overrides matching values from `.env`.
+
+Run manually, compatible with both configurations (Node.js >= 20.6):
+
+```bash
+if [ -f .env.console ]; then
+    node --env-file=.env --env-file=.env.console tools/console-importer/sync.mjs
+else
+    node --env-file=.env tools/console-importer/sync.mjs
+fi
+```
+
+The importer fetches and caches trophy details, then atomically writes `var/import/console-achievements.json`. A failed authentication/import leaves the previous successful file untouched. It records `_sync.playstation.peter` and `_sync.playstation.florian` as UTC ISO timestamps for successfully imported accounts.
+
+### Sync status in the dropdown
+
+When **any imported PSN account** has not successfully refreshed for more than 24 hours, a small warning icon appears beside **PlayStation**. Hovering over it (or focusing the menu option) shows a tooltip explaining that synchronisation might have stopped, possibly due to an expired PSN token. This is a freshness warning, **not proof** that the token expired. Missing PSN accounts are identified separately in the menu.
+
+For older production imports **without** `_sync` metadata, the API uses the import file's modification time as a fallback. Once the updated importer completes successfully, exact per-player success times become available. An absent import continues to show Steam results and does not fabricate a PlayStation score.
+
+### File permissions on Ubuntu
+
+The Node importer and PHP worker typically run as different Unix users. The PlayStation credentials and refresh token must remain private to the importer, while the aggregated trophy JSON must be group-readable by PHP. Example for importer user `peter` and PHP user `www-data` (verify the actual worker user):
+
+```bash
+cd /home/peter/domains/achievement
+sudo chgrp www-data var/import
+chmod 2750 var/import
+sudo chgrp www-data var/import/console-achievements.json
+chmod 640 var/import/console-achievements.json
+```
+
+New imports use mode 0640, refresh tokens remain 0600. Setgid on the directory preserves the group across atomic replacements. If an old `.env` is unreadable by PHP, migrate PSN secrets into owner-only `.env.console` first, then make the Steam-only `.env` group-readable (`sudo chgrp www-data .env && chmod 640 .env`). Do not grant the PHP user access to `.env.console` or `psn-tokens.json`.
+
+### Scheduled import on Ubuntu
+
+The existing `deploy/achievement-console-import.service` and timer names are preserved. The updated unit reads `.env` and optionally `.env.console`, so an older deployment requires no new environment file. Adjust the username/path/Node executable to your server.
+
+```bash
+sudo cp deploy/achievement-console-import.service /etc/systemd/system/
+sudo cp deploy/achievement-console-import.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now achievement-console-import.timer
+sudo systemctl start achievement-console-import.service
+sudo journalctl -u achievement-console-import.service -n 80 --no-pager
+```
+
+The timer runs twice daily. The existing Steam refresh does not change. The web API reads the import on each request; no additional PHP refresh is required.
+
+### Validation
+
+```bash
+node --test tools/console-importer/sync.test.mjs
+php tests/ConsoleAchievementServiceSmokeTest.php
+composer analyse
+composer phpcs
+```
+
+Manual imports still use the schema from `examples/console-achievements.example.json`. Games have an ID, name, optional HTTPS artwork, total and earned trophy records. A timezone-aware `unlocked_at` supports monthly totals; optional `rarity_percentage` supports rarity display. A trophy without an unlock timestamp can count toward all-time totals, but not a specific month.
+
+The two white platform logos are from [Simple Icons](https://simpleicons.org/) (CC0); the icons are stored locally under `public/assets/platforms/`.
