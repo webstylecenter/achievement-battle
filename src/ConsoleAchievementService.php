@@ -33,6 +33,7 @@ final class ConsoleAchievementService
         $sync = is_array($import['_sync']['playstation'] ?? null) ? $import['_sync']['playstation'] : [];
         $lastSuccessTimes = [];
         $missingPlayers = [];
+        $unknownSync = false;
         $month = $snapshot['monthly_competition'] ?? null;
         $monthStart = is_array($month) ? $this->timestamp($month['starts_at'] ?? null) : null;
         $monthEnd = is_array($month) ? $this->timestamp($month['ends_at'] ?? null) : null;
@@ -75,13 +76,15 @@ final class ConsoleAchievementService
             } else {
                 $successfulAt = $this->timestamp($sync[$key] ?? null);
 
-                if ($successfulAt === null && is_int($importModifiedAt) && $importModifiedAt > 0) {
+                if ($successfulAt === null && $sync === [] && is_int($importModifiedAt) && $importModifiedAt > 0) {
                     // Older production imports did not save per-player sync timestamps.
                     $successfulAt = $importModifiedAt;
                 }
 
                 if ($successfulAt !== null) {
                     $lastSuccessTimes[] = $successfulAt;
+                } else {
+                    $unknownSync = true;
                 }
             }
 
@@ -128,7 +131,7 @@ final class ConsoleAchievementService
         $lastSuccess = $lastSuccessTimes === [] ? null : min($lastSuccessTimes);
         $snapshot['playstation_sync'] = [
             'last_success_at' => $lastSuccess !== null ? gmdate(DATE_ATOM, $lastSuccess) : null,
-            'stale' => $lastSuccess !== null && $lastSuccess < time() - 86400,
+            'stale' => $unknownSync || ($lastSuccess !== null && $lastSuccess < time() - 86400),
             'missing_players' => $missingPlayers,
         ];
 
