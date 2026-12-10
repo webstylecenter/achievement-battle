@@ -12,8 +12,6 @@ use Throwable;
 
 final class ConsoleAchievementService
 {
-    private const PLATFORMS = ['xbox', 'playstation'];
-
     public function __construct(private readonly AppConfig $config)
     {
     }
@@ -31,6 +29,10 @@ final class ConsoleAchievementService
         }
 
         $import = $this->loadImport();
+        $importModifiedAt = @filemtime($this->config->rootDirectory() . '/var/import/console-achievements.json');
+        $sync = is_array($import['_sync']['playstation'] ?? null) ? $import['_sync']['playstation'] : [];
+        $lastSuccessTimes = [];
+        $missingPlayers = [];
         $month = $snapshot['monthly_competition'] ?? null;
         $monthStart = is_array($month) ? $this->timestamp($month['starts_at'] ?? null) : null;
         $monthEnd = is_array($month) ? $this->timestamp($month['ends_at'] ?? null) : null;
@@ -54,19 +56,33 @@ final class ConsoleAchievementService
                 $start = null;
             }
 
-            foreach (self::PLATFORMS as $platform) {
-                $games = $playerImports[$platform] ?? null;
-                $score = $this->consoleScore(
-                    is_array($games) ? $games : [],
-                    $platform,
-                    $start,
-                    $monthStart,
-                    $monthEnd,
-                );
-                $buckets[$platform][$key] = $score['month_buckets'];
-                unset($score['month_buckets']);
-                $score['imported'] = is_array($games);
-                $sources[$platform] = $score;
+            // Legacy import files may still contain Xbox data, which is intentionally ignored.
+            $games = $playerImports['playstation'] ?? null;
+            $score = $this->consoleScore(
+                is_array($games) ? $games : [],
+                'playstation',
+                $start,
+                $monthStart,
+                $monthEnd,
+            );
+            $buckets[$key] = $score['month_buckets'];
+            unset($score['month_buckets']);
+            $score['imported'] = is_array($games);
+            $sources['playstation'] = $score;
+
+            if (!is_array($games)) {
+                $missingPlayers[] = $key;
+            } else {
+                $successfulAt = $this->timestamp($sync[$key] ?? null);
+
+                if ($successfulAt === null && is_int($importModifiedAt) && $importModifiedAt > 0) {
+                    // Older production imports did not save per-player sync timestamps.
+                    $successfulAt = $importModifiedAt;
+                }
+
+                if ($successfulAt !== null) {
+                    $lastSuccessTimes[] = $successfulAt;
+                }
             }
 
             $player['platform_scores'] = $sources;
@@ -77,40 +93,44 @@ final class ConsoleAchievementService
         $history = is_array($snapshot['monthly_history'] ?? null) ? $snapshot['monthly_history'] : [];
         $snapshot['platform_monthly_histories'] = ['pc' => $history];
 
-        foreach (self::PLATFORMS as $platform) {
-            $rows = [];
+        $rows = [];
 
-            foreach ($history as $row) {
-                if (!is_array($row) || !is_string($row['starts_at'] ?? null)) {
-                    continue;
-                }
-
-                $bucket = $this->timestamp($row['starts_at']);
-
-                if ($bucket === null) {
-                    continue;
-                }
-
-                $scores = [];
-
-                foreach ($players as $player) {
-                    if (!is_array($player) || !is_string($player['key'] ?? null)) {
-                        continue;
-                    }
-
-                    $key = $player['key'];
-                    $scores[$key] = $buckets[$platform][$key][$bucket] ?? 0;
-                }
-
-                $rows[] = [
-                    'starts_at' => $row['starts_at'],
-                    'ends_at' => $row['ends_at'] ?? '',
-                    'players' => $scores,
-                ];
+        foreach ($history as $row) {
+            if (!is_array($row) || !is_string($row['starts_at'] ?? null)) {
+                continue;
             }
 
-            $snapshot['platform_monthly_histories'][$platform] = $rows;
+            $bucket = $this->timestamp($row['starts_at']);
+
+            if ($bucket === null) {
+                continue;
+            }
+
+            $scores = [];
+
+            foreach ($players as $player) {
+                if (!is_array($player) || !is_string($player['key'] ?? null)) {
+                    continue;
+                }
+
+                $key = $player['key'];
+                $scores[$key] = $buckets[$key][$bucket] ?? 0;
+            }
+
+            $rows[] = [
+                'starts_at' => $row['starts_at'],
+                'ends_at' => $row['ends_at'] ?? '',
+                'players' => $scores,
+            ];
         }
+
+        $snapshot['platform_monthly_histories']['playstation'] = $rows;
+        $lastSuccess = $lastSuccessTimes === [] ? null : min($lastSuccessTimes);
+        $snapshot['playstation_sync'] = [
+            'last_success_at' => $lastSuccess !== null ? gmdate(DATE_ATOM, $lastSuccess) : null,
+            'stale' => $lastSuccess !== null && $lastSuccess < time() - 86400,
+            'missing_players' => $missingPlayers,
+        ];
 
         return $snapshot;
     }
