@@ -256,216 +256,68 @@ async function importPsn(psn, authorization, accountId, previous) {
     return games;
 }
 
-async function xblRequest(url, apiKey, request = fetch) {
-    for (let attempt = 1; attempt <= 4; attempt++) {
-        const response = await request(url, {
-            headers: { 'X-Authorization': apiKey, Accept: 'application/json' },
-            signal: AbortSignal.timeout(30000),
-        });
-
-        if (response.ok) {
-            const json = await response.json();
-
-            if (json.code && json.code !== 200) {
-                throw new Error('OpenXBL returned upstream status ' + json.code);
-            }
-
-            const content = json.content ?? json;
-
-            return typeof content === 'string' ? JSON.parse(content) : content;
-        }
-
-        if (response.status !== 429 && response.status < 500) {
-            throw new Error('OpenXBL HTTP ' + response.status);
-        }
-
-        if (attempt === 4) {
-            throw new Error('OpenXBL request failed after retries (HTTP ' + response.status + ').');
-        }
-
-        const retryAfter = Number(response.headers.get('retry-after'));
-        const seconds = Number.isFinite(retryAfter) && retryAfter > 0 ? Math.min(retryAfter, 60) : attempt * 3;
-        await new Promise((done) => setTimeout(done, seconds * 1000));
-    }
-
-    throw new Error('Unable to fetch OpenXBL data.');
-}
-
-export async function resolveXboxGamertag(gamertag, apiKey, request = fetch) {
-    const search = await xblRequest(
-        'https://api.xbl.io/v2/search/' + encodeURIComponent(gamertag),
-        apiKey,
-        request,
-    );
-    const match = (search.people ?? []).find((player) => (
-        typeof player.gamertag === 'string'
-        && player.gamertag.toLowerCase() === gamertag.toLowerCase()
-    ));
-
-    if (typeof match?.xuid !== 'string' || !/^\d{10,20}$/.test(match.xuid)) {
-        throw new Error('Cannot resolve Xbox gamertag ' + gamertag + ' to an exact XUID.');
-    }
-
-    return match.xuid;
-}
-
-export function xboxGames(records) {
-    const games = new Map();
-
-    for (const achievement of records) {
-        const title = achievement.titleAssociations?.[0];
-        const unlocked = achievement.progressState === 'Achieved' || achievement.isUnlocked === true;
-
-        if (!title?.id || !achievement.id) {
-            continue;
-        }
-
-        const id = String(title.id);
-
-        if (!games.has(id)) {
-            games.set(id, { id, name: title.name || id, total: 0, achievements: [], seen: new Set() });
-        }
-
-        const game = games.get(id);
-        const achievementId = String(achievement.id);
-
-        if (game.seen.has(achievementId)) {
-            continue;
-        }
-
-        game.seen.add(achievementId);
-        game.total++;
-
-        if (!unlocked) {
-            continue;
-        }
-
-        const row = {
-            id: String(achievement.id),
-            name: achievement.name || String(achievement.id),
-        };
-        const unlockedAt = validIsoDate(achievement.progression?.timeUnlocked ?? achievement.timeUnlocked);
-
-        if (unlockedAt !== null) {
-            row.unlocked_at = unlockedAt;
-        }
-
-        const rarity = percentage(achievement.rarity?.currentPercentage ?? achievement.rarityPercentage);
-
-        if (rarity !== null) {
-            row.rarity_percentage = rarity;
-        }
-
-        game.achievements.push(row);
-    }
-
-    return [...games.values()].map(({ seen, ...game }) => game);
-}
-
-async function importXbox(xuid, apiKey, request = fetch) {
-    const records = [];
-    let next = null;
-    const visited = new Set();
-
-    for (;;) {
-        const url = new URL('https://api.xbl.io/v3/achievements/player/' + encodeURIComponent(xuid));
-        url.searchParams.set('maxItems', '200');
-
-        if (next !== null) {
-            url.searchParams.set('continuationToken', next);
-        }
-
-        const page = await xblRequest(url.href, apiKey, request);
-        const achievements = Array.isArray(page) ? page : page?.achievements;
-
-        if (!Array.isArray(achievements)) {
-            throw new Error('Unexpected OpenXBL achievement response.');
-        }
-
-        records.push(...achievements);
-        const token = page?.pagingInfo?.continuationToken;
-
-        if (token === null || token === undefined || token === '') {
-            break;
-        }
-
-        if (visited.has(String(token))) {
-            throw new Error('OpenXBL repeated a continuation token.');
-        }
-
-        visited.add(String(token));
-        next = String(token);
-        await pause();
-    }
-
-    return xboxGames(records);
-}
-
-export async function sync(importPsnAccount = importPsn, importXboxAccount = importXbox) {
-    const current = await readJson(outputPath, {});
-
+export function preparePlayStationImport(current) {
     if (!current || typeof current !== 'object' || Array.isArray(current)) {
         throw new Error('Existing console import is malformed. Not overwriting it.');
     }
 
-    const next = structuredClone(current);
-    const psnAccounts = players.filter((key) => process.env['PSN_' + key.toUpperCase() + '_ACCOUNT_ID'] || process.env['PSN_' + key.toUpperCase() + '_ONLINE_ID']);
-    const xboxAccounts = players.filter((key) => process.env['XBOX_' + key.toUpperCase() + '_XUID'] || process.env['XBOX_' + key.toUpperCase() + '_GAMERTAG']);
+    const next = {
+        _sync: {
+            playstation: {
+                ...(current._sync?.playstation ?? {}),
+            },
+        },
+    };
 
-    if (psnAccounts.length === 0 && xboxAccounts.length === 0) {
-        throw new Error('No console accounts configured. Set PSN_*_ONLINE_ID / PSN_*_ACCOUNT_ID or XBOX_*_GAMERTAG / XBOX_*_XUID.');
-    }
+    for (const key of players) {
+        next[key] = {};
 
-    if (psnAccounts.length > 0) {
-        const psn = await import('psn-api');
-        const authorization = await psnAuthorization(psn);
-
-        for (const key of psnAccounts) {
-            const supplied = process.env['PSN_' + key.toUpperCase() + '_ACCOUNT_ID'];
-            const accountId = supplied
-                ? required(supplied, key + ' PSN account ID')
-                : await resolvePsnOnlineId(
-                    psn, authorization,
-                    required(process.env['PSN_' + key.toUpperCase() + '_ONLINE_ID'], key + ' PSN Online ID'),
-                );
-            const previous = Array.isArray(current[key]?.playstation) ? current[key].playstation : [];
-            const games = await importPsnAccount(psn, authorization, accountId, previous);
-            next[key] ??= {};
-            next[key].playstation = games;
-            console.log('PSN ' + key + ': imported ' + games.length + ' games.');
+        if (Array.isArray(current[key]?.playstation)) {
+            next[key].playstation = current[key].playstation;
         }
     }
 
-    if (xboxAccounts.length > 0) {
-        const apiKey = required(process.env.OPENXBL_API_KEY, 'OPENXBL_API_KEY');
+    return next;
+}
 
-        for (const key of xboxAccounts) {
-            const supplied = process.env['XBOX_' + key.toUpperCase() + '_XUID'];
-            const xuid = supplied
-                ? required(supplied, key + ' Xbox XUID')
-                : await resolveXboxGamertag(
-                    required(process.env['XBOX_' + key.toUpperCase() + '_GAMERTAG'], key + ' Xbox gamertag'),
-                    apiKey,
-                );
+export async function sync(importPsnAccount = importPsn) {
+    const current = await readJson(outputPath, {});
+    const next = preparePlayStationImport(current);
+    const accounts = players.filter((key) => (
+        process.env['PSN_' + key.toUpperCase() + '_ACCOUNT_ID']
+        || process.env['PSN_' + key.toUpperCase() + '_ONLINE_ID']
+    ));
 
-            if (!/^\d{10,20}$/.test(xuid)) {
-                throw new Error('Invalid Xbox XUID for ' + key + '.');
-            }
-
-            const games = await importXboxAccount(xuid, apiKey);
-            next[key] ??= {};
-            next[key].xbox = games;
-            console.log('Xbox ' + key + ': imported ' + games.length + ' games.');
-        }
+    if (accounts.length === 0) {
+        throw new Error('No PlayStation accounts configured. Set PSN_*_ONLINE_ID or PSN_*_ACCOUNT_ID.');
     }
 
+    const psn = await import('psn-api');
+    const authorization = await psnAuthorization(psn);
+
+    for (const key of accounts) {
+        const supplied = process.env['PSN_' + key.toUpperCase() + '_ACCOUNT_ID'];
+        const accountId = supplied
+            ? required(supplied, key + ' PSN account ID')
+            : await resolvePsnOnlineId(
+                psn,
+                authorization,
+                required(process.env['PSN_' + key.toUpperCase() + '_ONLINE_ID'], key + ' PSN Online ID'),
+            );
+        const previous = Array.isArray(current[key]?.playstation) ? current[key].playstation : [];
+        next[key].playstation = await importPsnAccount(psn, authorization, accountId, previous);
+        next._sync.playstation[key] = new Date().toISOString();
+        console.log('PSN ' + key + ': imported ' + next[key].playstation.length + ' games.');
+    }
+
+    // Only successful PSN imports are published. Old Xbox data is deliberately not copied.
     await writePrivateJson(outputPath, next, 0o640);
-    console.log('Console import saved. The dashboard will use it on the next request.');
+    console.log('PlayStation import saved. The dashboard will use it on the next request.');
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
     sync().catch((error) => {
-        const secrets = [process.env.PSN_NPSSO, process.env.OPENXBL_API_KEY]
+        const secrets = [process.env.PSN_NPSSO]
             .filter((secret) => typeof secret === 'string' && secret.length > 0);
         let message = error instanceof Error ? error.message : String(error);
 
