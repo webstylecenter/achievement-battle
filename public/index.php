@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="dark">
     <title>Achievement Battle</title>
+    <link rel="icon" type="image/svg+xml" sizes="any" href="/assets/favicon.svg">
     <link rel="preconnect" href="https://cdn.akamai.steamstatic.com">
     <link rel="preconnect" href="https://avatars.fastly.steamstatic.com">
     <link rel="stylesheet" href="/assets/app.css?v=<?= hash_file('sha256', __DIR__ . '/assets/app.css') ?>">
