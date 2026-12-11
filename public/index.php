@@ -155,6 +155,6 @@
         </section>
     </main>
 
-    <script src="/assets/app.js" defer></script>
+    <script src="/assets/app.js?v=<?= hash_file('sha256', __DIR__ . '/assets/app.js') ?>" defer></script>
 </body>
 </html>
