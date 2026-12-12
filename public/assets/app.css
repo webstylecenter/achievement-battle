@@ -639,6 +639,11 @@ h1 {
     font-size: 0.73rem;
 }
 
+.latest-achievement {
+    grid-template-columns: 72px minmax(0, 1fr);
+    overflow-wrap: anywhere;
+}
+
 .rarity-percent {
     color: var(--gold);
     font-size: 0.86rem;

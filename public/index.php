@@ -125,6 +125,14 @@
             <div class="recent-columns" id="recent-games"></div>
         </section>
 
+        <section class="section" aria-labelledby="latest-achievements-title">
+            <div class="section-heading">
+                <p class="eyebrow">Recently unlocked</p>
+                <h2 id="latest-achievements-title">Latest achievements</h2>
+            </div>
+            <div class="rarity-columns" id="latest-achievements"></div>
+        </section>
+
         <section class="section" id="shared-games-section">
             <div class="section-heading">
                 <p class="eyebrow">Recent shared games</p>

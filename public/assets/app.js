@@ -8,6 +8,7 @@ const competitionNote = document.getElementById('competition-note');
 const syncDetails = document.getElementById('sync-details');
 const statsGrid = document.getElementById('stats-grid');
 const recentGames = document.getElementById('recent-games');
+const latestAchievements = document.getElementById('latest-achievements');
 const sharedGames = document.getElementById('shared-games');
 const raritySection = document.getElementById('rarity-section');
 const rareAchievements = document.getElementById('rare-achievements');
@@ -37,6 +38,10 @@ const dateFormatter = new Intl.DateTimeFormat('nl-NL', {
 });
 const dayFormatter = new Intl.DateTimeFormat('nl-NL', {
     dateStyle: 'medium',
+});
+const unlockDayFormatter = new Intl.DateTimeFormat('nl-NL', {
+    dateStyle: 'medium',
+    timeZone: 'Europe/Amsterdam',
 });
 const historyMonthFormatter = new Intl.DateTimeFormat('nl-NL', {
     month: 'long',
@@ -164,6 +169,7 @@ function renderBattle(data, skipAnimations = false) {
     renderAchievementHistory(players);
     renderAchievementScore(players, data.score_settings);
     renderRecent(players);
+    renderLatestAchievements(players);
     if (sharedGamesSection !== null) {
         sharedGamesSection.hidden = currentPlatform === 'playstation';
     }
@@ -209,6 +215,8 @@ function displayPlayers(players) {
             battle_points: Math.round(sum('battle_points')),
             rare_count: sum('rare_count'),
             unlock_days: selected.map((source) => source.unlock_days ?? {}),
+            recent_achievements: selected.flatMap((source) => source.recent_achievements ?? [])
+                .sort((a, b) => b.unlock_time - a.unlock_time).slice(0, 10),
             rare_achievements: rare.slice(0, 10),
             recent_games: recent.slice(0, 4),
         };
@@ -703,6 +711,28 @@ function renderRecent(players) {
     `).join('');
 
     installImageFallbacks(recentGames);
+}
+
+function renderLatestAchievements(players) {
+    latestAchievements.innerHTML = players.map((player) => `
+        <article class="rare-column">
+            <h3 class="panel-title">${escapeHtml(player.name)}</h3>
+            <div class="rare-list">
+                ${player.recent_achievements.map((achievement) => `
+                    <div class="rare-item latest-achievement">
+                        <img src="${escapeAttribute(achievement.game_image || gameFallbackImage)}" data-final-fallback="${gameFallbackImage}" alt="" loading="lazy">
+                        <div>
+                            <strong>${sourceBadge(achievement.platform)} ${escapeHtml(achievement.name)}</strong>
+                            <span>${escapeHtml(achievement.description || 'No description available.')}</span>
+                            <span>${unlockDayFormatter.format(new Date(achievement.unlock_time * 1000))}</span>
+                        </div>
+                    </div>
+                `).join('') || '<p>No dated achievements available for this player.</p>'}
+            </div>
+        </article>
+    `).join('');
+
+    installImageFallbacks(latestAchievements);
 }
 
 function renderShared(players, games) {

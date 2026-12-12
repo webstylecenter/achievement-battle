@@ -213,6 +213,7 @@ final class ConsoleAchievementService
             'unlock_days' => $player['unlock_days'] ?? [],
             'rare_achievements' => $player['rare_achievements'] ?? [],
             'recent_games' => $player['recent_games'] ?? [],
+            'recent_achievements' => $player['recent_achievements'] ?? [],
             'imported' => true,
         ];
     }
@@ -230,6 +231,7 @@ final class ConsoleAchievementService
      *     battle_points: float, rare_count: int, unlock_days: array<string, int>,
      *     month_buckets: array<int, int>,
      *     rare_achievements: list<array<string, mixed>>,
+     *     recent_achievements: list<array<string, mixed>>,
      *     recent_games: list<array<string, mixed>>
      * }
      */
@@ -254,6 +256,7 @@ final class ConsoleAchievementService
             'unlock_days' => [],
             'rare_achievements' => [],
             'recent_games' => [],
+            'recent_achievements' => [],
         ];
         $seen = [];
         $seenGames = [];
@@ -314,6 +317,14 @@ final class ConsoleAchievementService
                     $day = gmdate('Y-m-d', $unlockedAt);
                     $score['unlock_days'][$day] = ($score['unlock_days'][$day] ?? 0) + 1;
                     $lastUnlocked = max($lastUnlocked, $unlockedAt);
+                    $score['recent_achievements'][] = [
+                        'name' => is_string($achievement['name'] ?? null) ? $achievement['name'] : $achievementId,
+                        'description' => is_string($achievement['description'] ?? null)
+                            ? $achievement['description'] : '',
+                        'game_image' => $this->safeImage($achievement['image'] ?? null) ?: $image,
+                        'unlock_time' => $unlockedAt,
+                        'platform' => $platform,
+                    ];
 
                     if (
                         $monthStart !== null
@@ -377,6 +388,11 @@ final class ConsoleAchievementService
             }
         }
 
+        usort(
+            $score['recent_achievements'],
+            static fn (array $a, array $b): int => $b['unlock_time'] <=> $a['unlock_time'],
+        );
+        $score['recent_achievements'] = array_slice($score['recent_achievements'], 0, 10);
         usort(
             $score['recent_games'],
             static fn (array $a, array $b): int => $b['last_played'] <=> $a['last_played'],

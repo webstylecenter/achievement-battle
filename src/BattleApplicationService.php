@@ -51,7 +51,15 @@ final class BattleApplicationService
         }
 
         foreach ($players as $player) {
-            if (!is_array($player) || !isset($player['battle_points'], $player['rare_count'], $player['unlock_days'])) {
+            if (
+                !is_array($player)
+                || !isset(
+                    $player['battle_points'],
+                    $player['rare_count'],
+                    $player['unlock_days'],
+                    $player['recent_achievements'],
+                )
+            ) {
                 return false;
             }
         }
