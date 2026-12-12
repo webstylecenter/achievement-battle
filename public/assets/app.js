@@ -917,26 +917,25 @@ function renderAchievementHistory(players) {
         for (const days of player.unlock_days) {
             for (const [day, count] of Object.entries(days)) {
                 const time = Date.parse(day);
-                if (Number.isFinite(time) && time <= today && (period !== 'week' || time >= start)) {
+                if (Number.isFinite(time) && time <= today && (period === 'all' || time >= start)) {
                     if (period === 'all') {
                         start = Math.min(start, time);
                     }
-                    // Carry earlier unlocks into the year's opening balance.
-                    const bucket = Math.max(start, time);
-                    counts.set(bucket, (counts.get(bucket) ?? 0) + count);
+                    counts.set(time, (counts.get(time) ?? 0) + count);
                 }
             }
         }
         return [...counts].sort(([a], [b]) => a - b);
     });
-    const totals = series.map((entries) => entries.reduce((sum, [, count]) => sum + count, 0));
+    const totals = players.map((player) => player.achievement_count);
     const ceiling = Math.max(2, 2 * Math.ceil(Math.max(...totals) / 2));
     const width = period === 'week' ? 7 * dayMs : Math.max(dayMs, end - start);
     const x = (time) => (1000 * (time - start) / width).toFixed(2);
     const y = (count) => (200 - 200 * count / ceiling).toFixed(2);
-    const paths = series.map((entries) => {
-        let total = 0;
-        let path = 'M0 200';
+    const paths = series.map((entries, index) => {
+        // Earlier and undated battle unlocks belong to the opening balance.
+        let total = totals[index] - entries.reduce((sum, [, count]) => sum + count, 0);
+        let path = `M0 ${y(total)}`;
         for (const [time, count] of entries) {
             total += count;
             if (time === start) {
@@ -951,7 +950,7 @@ function renderAchievementHistory(players) {
         <span class="history-player">${escapeHtml(player.name)} · ${numberFormatter.format(totals[index])}</span>`).join('');
     card.hidden = false;
     if (period !== 'week' && totals.every((total) => total === 0)) {
-        plot.textContent = 'No dated unlocks available for this platform.';
+        plot.textContent = 'No counted achievements available for this platform.';
         return;
     }
 
@@ -963,7 +962,7 @@ function renderAchievementHistory(players) {
         <div class="history-legend">${legend}</div>
         <div class="history-chart">
             <div class="history-scale">${[ceiling, ceiling / 2, 0].map((n) => `<span>${numberFormatter.format(n)}</span>`).join('')}</div>
-            <svg viewBox="0 0 1000 200" preserveAspectRatio="none" role="img" aria-label="Cumulative dated unlocks from ${dateLabel(start)} to ${dateLabel(end)}">
+            <svg viewBox="0 0 1000 200" preserveAspectRatio="none" role="img" aria-label="Battle achievement count from ${dateLabel(start)} to ${dateLabel(end)}">
                 <path class="history-grid" d="M0 0H1000 M0 100H1000 M0 200H1000"/>
                 <g class="history-series">
                     ${paths.map((d, i) => `<path class="area side-${i}" d="${d}V200H0Z"/>`).join('')}

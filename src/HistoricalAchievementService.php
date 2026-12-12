@@ -15,6 +15,11 @@ final class HistoricalAchievementService
         $this->points = $config->achievementPoints();
     }
 
+    public function scoreSignature(): string
+    {
+        return 'battle-history-v1:' . $this->points->signature();
+    }
+
     /**
      * @param array<string, mixed> $snapshot
      * @return array<string, mixed>
@@ -61,7 +66,7 @@ final class HistoricalAchievementService
         }
 
         $snapshot['players'] = $players;
-        $snapshot['score_signature'] = $this->points->signature();
+        $snapshot['score_signature'] = $this->scoreSignature();
 
         return $snapshot;
     }
@@ -141,9 +146,13 @@ final class HistoricalAchievementService
                     ? $achievement['unlock_time']
                     : 0;
 
+                $countsForBattle = $wholeGameCounts || $unlockTime >= $start;
                 if ($unlockTime > 0 && $unlockTime <= $now) {
-                    $day = gmdate('Y-m-d', $unlockTime);
-                    $days[$day] = ($days[$day] ?? 0) + 1;
+                    if ($countsForBattle) {
+                        $day = gmdate('Y-m-d', $unlockTime);
+                        $days[$day] = ($days[$day] ?? 0) + 1;
+                    }
+
                     $recent[] = [
                         'name' => is_string($achievement['name'] ?? null)
                             ? $achievement['name'] : 'Unknown achievement',
@@ -160,7 +169,7 @@ final class HistoricalAchievementService
                 $percent = is_string($name) ? ($percentages[$name] ?? null) : null;
                 $rare += $percent !== null && $percent <= $this->points->rarePercent ? 1 : 0;
 
-                if ($wholeGameCounts || $unlockTime >= $start) {
+                if ($countsForBattle) {
                     $battleUnlocks++;
                     $gamePoints += $this->points->forUnlock($total, $percent);
                 }
