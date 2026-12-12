@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace AchievementBattle;
 
+use DateTimeImmutable;
+use DateTimeZone;
+
 final class HistoricalAchievementService
 {
     public readonly AchievementPoints $points;
@@ -17,7 +20,7 @@ final class HistoricalAchievementService
 
     public function scoreSignature(): string
     {
-        return 'battle-history-v1:' . $this->points->signature();
+        return 'battle-history-v2:' . $this->points->signature();
     }
 
     /**
@@ -46,6 +49,7 @@ final class HistoricalAchievementService
 
             $score = $this->score($playerKey, $competition);
 
+            $player['week_days'] = $score['week_days'];
             $player['recent_achievements'] = $score['recent_achievements'];
             $players[$index] = $player;
 
@@ -80,6 +84,7 @@ final class HistoricalAchievementService
      *     lifetime_perfect: int,
      *     games_with_achievements: int,
      *     points: float, rare: int, days: array<string, int>,
+     *     week_days: array<string, int>,
      *     recent_achievements: list<array<string, mixed>>,
      *     cache_files: int
      * }
@@ -95,6 +100,9 @@ final class HistoricalAchievementService
         $points = 0.0;
         $rare = 0;
         $days = [];
+        $weekDays = [];
+        $timezone = new DateTimeZone('Europe/Amsterdam');
+        $weekStart = (new DateTimeImmutable('monday this week 00:00', $timezone))->getTimestamp();
         $recent = [];
         $cachedNames = $this->cache->read('steam-game-names');
         $names = is_array($cachedNames['names'] ?? null) ? $cachedNames['names'] : [];
@@ -148,6 +156,11 @@ final class HistoricalAchievementService
 
                 $countsForBattle = $wholeGameCounts || $unlockTime >= $start;
                 if ($unlockTime > 0 && $unlockTime <= $now) {
+                    if ($unlockTime >= $weekStart) {
+                        $localDay = (new DateTimeImmutable('@' . $unlockTime))->setTimezone($timezone)->format('Y-m-d');
+                        $weekDays[$localDay] = ($weekDays[$localDay] ?? 0) + 1;
+                    }
+
                     if ($countsForBattle) {
                         $day = gmdate('Y-m-d', $unlockTime);
                         $days[$day] = ($days[$day] ?? 0) + 1;
@@ -193,6 +206,7 @@ final class HistoricalAchievementService
             'points' => $points,
             'rare' => $rare,
             'days' => $days,
+            'week_days' => $weekDays,
             'cache_files' => $cacheFiles,
         ];
     }

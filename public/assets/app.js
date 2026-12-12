@@ -215,6 +215,7 @@ function displayPlayers(players) {
             battle_points: Math.round(sum('battle_points')),
             rare_count: sum('rare_count'),
             unlock_days: selected.map((source) => source.unlock_days ?? {}),
+            week_days: selected.map((source) => source.week_days ?? {}),
             recent_achievements: selected.flatMap((source) => source.recent_achievements ?? [])
                 .sort((a, b) => b.unlock_time - a.unlock_time).slice(0, 10),
             rare_achievements: rare.slice(0, 10),
@@ -900,12 +901,15 @@ function renderAchievementHistory(players) {
     const card = document.getElementById('achievement-history');
     const plot = document.getElementById('history-plot');
     const period = document.querySelector('.history-period [aria-pressed="true"]').value;
-    const today = Date.parse(new Date().toISOString().slice(0, 10));
+    const weekly = period === 'week';
+    const today = Date.parse(weekly
+        ? new Date().toLocaleDateString('sv-SE', {timeZone: 'Europe/Amsterdam'})
+        : new Date().toISOString().slice(0, 10));
     const dayMs = 86_400_000;
     const date = new Date(today);
     let start = today;
     let end = today;
-    if (period === 'week') {
+    if (weekly) {
         start -= ((date.getUTCDay() + 6) % 7) * dayMs;
         end = start + 6 * dayMs;
     } else if (period === 'year') {
@@ -914,7 +918,7 @@ function renderAchievementHistory(players) {
 
     const series = players.map((player) => {
         const counts = new Map();
-        for (const days of player.unlock_days) {
+        for (const days of weekly ? player.week_days : player.unlock_days) {
             for (const [day, count] of Object.entries(days)) {
                 const time = Date.parse(day);
                 if (Number.isFinite(time) && time <= today && (period === 'all' || time >= start)) {
@@ -927,35 +931,38 @@ function renderAchievementHistory(players) {
         }
         return [...counts].sort(([a], [b]) => a - b);
     });
-    const totals = players.map((player) => player.achievement_count);
+    const gains = series.map((entries) => entries.reduce((sum, [, count]) => sum + count, 0));
+    const totals = weekly ? gains : players.map((player) => player.achievement_count);
     const ceiling = Math.max(2, 2 * Math.ceil(Math.max(...totals) / 2));
-    const width = period === 'week' ? 7 * dayMs : Math.max(dayMs, end - start);
+    const width = weekly ? 7 * dayMs : Math.max(dayMs, end - start);
     const x = (time) => (1000 * (time - start) / width).toFixed(2);
     const y = (count) => (200 - 200 * count / ceiling).toFixed(2);
     const paths = series.map((entries, index) => {
         // Earlier and undated battle unlocks belong to the opening balance.
-        let total = totals[index] - entries.reduce((sum, [, count]) => sum + count, 0);
+        let total = totals[index] - gains[index];
         let path = `M0 ${y(total)}`;
         for (const [time, count] of entries) {
             total += count;
-            if (time === start) {
+            if (weekly) {
+                path += `H${x(time + dayMs / 2)}V${y(total)}`;
+            } else if (time === start) {
                 path = `M0 ${y(total)}`;
             } else {
                 path += `H${x(time)}V${y(total)}`;
             }
         }
-        return path + (period === 'week' ? `H${x(today + dayMs)}` : 'H1000');
+        return path + (weekly ? `H${x(today + dayMs)}` : 'H1000');
     });
     const legend = players.map((player, index) => `
         <span class="history-player">${escapeHtml(player.name)} · ${numberFormatter.format(totals[index])}</span>`).join('');
     card.hidden = false;
-    if (period !== 'week' && totals.every((total) => total === 0)) {
+    if (!weekly && totals.every((total) => total === 0)) {
         plot.textContent = 'No counted achievements available for this platform.';
         return;
     }
 
     const dateLabel = (time) => new Date(time).toLocaleDateString('en-GB', {timeZone: 'UTC', dateStyle: 'medium'});
-    const labels = period === 'week'
+    const labels = weekly
         ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
         : [dateLabel(start), dateLabel(end)];
     plot.innerHTML = `
@@ -969,7 +976,7 @@ function renderAchievementHistory(players) {
                     ${paths.map((d, i) => `<path class="line side-${i}" d="${d}"/>`).join('')}
                 </g>
             </svg>
-            <div class="history-dates${period === 'week' ? ' history-week' : ''}">${labels.map((label) => `<span>${label}</span>`).join('')}</div>
+            <div class="history-dates${weekly ? ' history-week' : ''}">${labels.map((label) => `<span>${label}</span>`).join('')}</div>
         </div>`;
     if (!reducedMotion && 'IntersectionObserver' in window && !card.classList.contains('revealed')) {
         historyObserver ??= new IntersectionObserver(([entry]) => {
