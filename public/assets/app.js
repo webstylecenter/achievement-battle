@@ -821,6 +821,7 @@ function renderAchievementScore([left, right], settings) {
 function renderAchievementHistory(players) {
     const card = document.getElementById('achievement-history');
     const plot = document.getElementById('history-plot');
+    const start = Date.parse('2025-01-01');
     const today = Date.parse(new Date().toISOString().slice(0, 10));
     const series = players.map((player) => {
         const counts = new Map();
@@ -828,15 +829,14 @@ function renderAchievementHistory(players) {
             for (const [day, count] of Object.entries(days)) {
                 const time = Date.parse(day);
                 if (Number.isFinite(time) && time <= today) {
-                    counts.set(time, (counts.get(time) ?? 0) + count);
+                    // Carry earlier unlocks into the opening balance.
+                    const bucket = Math.max(start, time);
+                    counts.set(bucket, (counts.get(bucket) ?? 0) + count);
                 }
             }
         }
         return [...counts].sort(([a], [b]) => a - b);
     });
-    const dates = series.filter((entries) => entries.length).map((entries) => entries[0][0]);
-    const created = players.find((player) => player.key === 'peter')?.account_created;
-    const start = created > 0 ? Math.min(today, Math.floor(created / 86400) * 86400000) : Math.min(today, ...dates);
     const totals = series.map((entries) => entries.reduce((sum, [, count]) => sum + count, 0));
     const ceiling = Math.max(2, 2 * Math.ceil(Math.max(...totals) / 2));
     const x = (time) => (1000 * (time - start) / Math.max(1, today - start)).toFixed(2);
@@ -846,14 +846,18 @@ function renderAchievementHistory(players) {
         let path = 'M0 200';
         for (const [time, count] of entries) {
             total += count;
-            path += `H${x(Math.max(start, time))}V${y(total)}`;
+            if (time === start) {
+                path = `M0 ${y(total)}`;
+            } else {
+                path += `H${x(time)}V${y(total)}`;
+            }
         }
         return path + 'H1000';
     });
     const legend = players.map((player, index) => `
         <span class="history-player">${escapeHtml(player.name)} · ${numberFormatter.format(totals[index])}</span>`).join('');
     card.hidden = false;
-    if (!dates.length) {
+    if (totals.every((total) => total === 0)) {
         plot.textContent = 'No dated unlocks available for this platform.';
         return;
     }
