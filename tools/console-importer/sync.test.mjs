@@ -15,7 +15,7 @@ test('PlayStation converts earned trophies with IDs, dates and rarity', () => {
     const game = psnGame(
         title,
         [
-            { trophyId: 1, trophyName: 'First', trophyEarnedRate: '4.3' },
+            { trophyId: 1, trophyName: 'First', trophyDetail: 'Finish the tutorial', trophyIconUrl: 'https://example.com/trophy.png', trophyEarnedRate: '4.3' },
             { trophyId: 2, trophyName: 'Second', trophyEarnedRate: '20' },
         ],
         [
@@ -29,7 +29,7 @@ test('PlayStation converts earned trophies with IDs, dates and rarity', () => {
     assert.equal(game.total, 2);
     assert.equal(game.source_account_id, 'account-123');
     assert.deepEqual(game.achievements, [
-        { id: '1', name: 'First', unlocked_at: '2026-11-20T13:00:00.000Z', rarity_percentage: 4.3 },
+        { id: '1', name: 'First', description: 'Finish the tutorial', image: 'https://example.com/trophy.png', unlocked_at: '2026-11-20T13:00:00.000Z', rarity_percentage: 4.3 },
     ]);
 });
 

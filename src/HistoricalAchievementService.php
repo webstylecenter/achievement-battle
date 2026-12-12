@@ -41,6 +41,9 @@ final class HistoricalAchievementService
 
             $score = $this->score($playerKey, $competition);
 
+            $player['recent_achievements'] = $score['recent_achievements'];
+            $players[$index] = $player;
+
             if ($score['cache_files'] === 0) {
                 continue;
             }
@@ -72,6 +75,7 @@ final class HistoricalAchievementService
      *     lifetime_perfect: int,
      *     games_with_achievements: int,
      *     points: float, rare: int, days: array<string, int>,
+     *     recent_achievements: list<array<string, mixed>>,
      *     cache_files: int
      * }
      */
@@ -86,6 +90,7 @@ final class HistoricalAchievementService
         $points = 0.0;
         $rare = 0;
         $days = [];
+        $recent = [];
         $now = time();
         $start = is_int($competition['timestamp'] ?? null) ? $competition['timestamp'] : null;
         $isSourcePlayer = ($competition['mode'] ?? null) === 'player_created'
@@ -137,6 +142,15 @@ final class HistoricalAchievementService
                 if ($unlockTime > 0 && $unlockTime <= $now) {
                     $day = gmdate('Y-m-d', $unlockTime);
                     $days[$day] = ($days[$day] ?? 0) + 1;
+                    $recent[] = [
+                        'name' => is_string($achievement['name'] ?? null)
+                            ? $achievement['name'] : 'Unknown achievement',
+                        'description' => is_string($achievement['description'] ?? null)
+                            ? $achievement['description'] : '',
+                        'game_image' => sprintf('https://cdn.akamai.steamstatic.com/steam/apps/%d/header.jpg', $appId),
+                        'unlock_time' => $unlockTime,
+                        'platform' => 'pc',
+                    ];
                 }
 
                 $name = $achievement['api_name'] ?? null;
@@ -155,7 +169,10 @@ final class HistoricalAchievementService
             $points += $this->points->forGame($gamePoints, $completed);
         }
 
+        usort($recent, static fn (array $a, array $b): int => $b['unlock_time'] <=> $a['unlock_time']);
+
         return [
+            'recent_achievements' => array_slice($recent, 0, 10),
             'battle' => $battle,
             'lifetime' => $lifetime,
             'battle_perfect' => $battlePerfect,

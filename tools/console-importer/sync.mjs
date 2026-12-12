@@ -147,6 +147,8 @@ export function psnGame(title, trophies, earned, accountId = '') {
         const row = {
             id: String(trophy.trophyId),
             name: trophy.trophyName || 'Unnamed trophy',
+            description: trophy.trophyDetail ?? '',
+            image: trophy.trophyIconUrl ?? '',
         };
         const unlockedAt = validIsoDate(unlocked.earnedDateTime);
 
@@ -232,6 +234,7 @@ async function importPsn(psn, authorization, accountId, previous) {
             && old.source_updated_at
             && old.source_updated_at === title.lastUpdatedDateTime
             && Array.isArray(old.achievements)
+            && old.achievements.every((achievement) => typeof achievement.description === 'string')
             && Number.isInteger(old.total)
         ) {
             games.push(old);
