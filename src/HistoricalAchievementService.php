@@ -91,6 +91,8 @@ final class HistoricalAchievementService
         $rare = 0;
         $days = [];
         $recent = [];
+        $cachedNames = $this->cache->read('steam-game-names');
+        $names = is_array($cachedNames['names'] ?? null) ? $cachedNames['names'] : [];
         $now = time();
         $start = is_int($competition['timestamp'] ?? null) ? $competition['timestamp'] : null;
         $isSourcePlayer = ($competition['mode'] ?? null) === 'player_created'
@@ -147,6 +149,7 @@ final class HistoricalAchievementService
                             ? $achievement['name'] : 'Unknown achievement',
                         'description' => is_string($achievement['description'] ?? null)
                             ? $achievement['description'] : '',
+                        'game_name' => is_string($names[$appId] ?? null) ? $names[$appId] : sprintf('App %d', $appId),
                         'game_image' => sprintf('https://cdn.akamai.steamstatic.com/steam/apps/%d/header.jpg', $appId),
                         'unlock_time' => $unlockTime,
                         'platform' => 'pc',

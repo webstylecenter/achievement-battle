@@ -633,61 +633,62 @@ function formatAchievementRate(value) {
 
 function renderStats(players, competition) {
     const [left, right] = players;
-    const metrics = competition.starts_at
-        ? [
-            ['Achievements since start', left.achievement_count, right.achievement_count, formatNumber],
-            ['Perfect games since start', left.completed_games, right.completed_games, formatNumber],
-            ['Lifetime achievements after exclusions', left.lifetime_achievement_count, right.lifetime_achievement_count, formatNumber],
-            ['Lifetime perfect games', left.lifetime_completed_games, right.lifetime_completed_games, formatNumber],
-            ['Games with achievements', left.games_with_achievements, right.games_with_achievements, formatNumber],
-            ['Included playtime', left.hours_played, right.hours_played, (value) => `${wholeNumber.format(value)}h`],
-        ]
-        : [
-            ['Achievements', left.achievement_count, right.achievement_count, formatNumber],
-            ['Perfect games', left.completed_games, right.completed_games, formatNumber],
-            ['Games with achievements', left.games_with_achievements, right.games_with_achievements, formatNumber],
-            ['Included playtime', left.hours_played, right.hours_played, (value) => `${wholeNumber.format(value)}h`],
-        ];
-
-    const visibleMetrics = metrics.filter(([label]) => (
-        (currentPlatform === 'pc' || currentPlatform === 'all') || label !== 'Included playtime'
-    ));
-
-    statsGrid.innerHTML = visibleMetrics.map(([label, leftValue, rightValue, formatter]) => `
-        <article class="stat-card">
-            <div class="stat-title">${label}</div>
-            <div class="stat-comparison">
-                <strong>${formatter(leftValue)}</strong>
-                <span>VS</span>
-                <strong>${formatter(rightValue)}</strong>
-            </div>
-            <div class="stat-names">
-                <span>${escapeHtml(left.name)}</span>
-                <span>${escapeHtml(right.name)}</span>
-            </div>
-        </article>
-    `).join('');
+    const metrics = [
+        [competition.starts_at ? 'Achievements since start' : 'Achievements', 'achievement_count', formatNumber],
+    ];
 
     if (currentPlatform !== 'playstation') {
-        statsGrid.insertAdjacentHTML('beforeend', `
+        metrics.push(['Included playtime', 'hours_played', (value) => `${wholeNumber.format(value)}h`]);
+    }
+
+    if (competition.starts_at) {
+        metrics.push(
+            ['Lifetime achievements after exclusions', 'lifetime_achievement_count', formatNumber],
+            ['Lifetime perfect games', 'lifetime_completed_games', formatNumber],
+        );
+    }
+
+    metrics.push(
+        [competition.starts_at ? 'Perfect games since start' : 'Perfect games', 'completed_games', formatNumber],
+        ['Games with achievements', 'games_with_achievements', formatNumber],
+    );
+
+    if (currentPlatform !== 'playstation') {
+        metrics.push([
+            currentPlatform === 'all' ? 'Steam achievements per hour' : 'Achievements per hour',
+            'steam_achievements_per_hour',
+            formatAchievementRate,
+        ]);
+    }
+
+    statsGrid.innerHTML = metrics.map(([label, field, format]) => {
+        const leftScore = format(left[field]);
+        const rightScore = format(right[field]);
+        const comparable = Number.isFinite(left[field]) && Number.isFinite(right[field]) && leftScore !== rightScore;
+        const leftClass = comparable && left[field] > right[field] ? 'stat-winner' : '';
+        const rightClass = comparable && right[field] > left[field] ? 'stat-winner' : '';
+
+        return `
             <article class="stat-card">
-                <div class="stat-title">${currentPlatform === 'all' ? 'Steam achievements per hour' : 'Achievements per hour'}</div>
+                <div class="stat-title">${label}</div>
                 <div class="stat-comparison">
-                    <strong>${formatAchievementRate(left.steam_achievements_per_hour)}</strong>
+                    <strong class="${leftClass}">${leftScore}</strong>
                     <span>VS</span>
-                    <strong>${formatAchievementRate(right.steam_achievements_per_hour)}</strong>
+                    <strong class="${rightClass}">${rightScore}</strong>
                 </div>
                 <div class="stat-names">
-                    <span>${escapeHtml(left.name)}</span>
-                    <span>${escapeHtml(right.name)}</span>
+                    <span class="${leftClass}">${escapeHtml(left.name)}</span>
+                    <span class="${rightClass}">${escapeHtml(right.name)}</span>
                 </div>
-                <div class="stat-names" title="Approximate rate over the last seven days; requires seven days of playtime history.">
-                    <span>Last week: ${formatAchievementRate(left.weekly_achievements_per_hour)}</span>
-                    <span>Last week: ${formatAchievementRate(right.weekly_achievements_per_hour)}</span>
-                </div>
+                ${field === 'steam_achievements_per_hour' ? `
+                    <div class="stat-names" title="Approximate rate over the last seven days; requires seven days of playtime history.">
+                        <span>Last week: ${formatAchievementRate(left.weekly_achievements_per_hour)}</span>
+                        <span>Last week: ${formatAchievementRate(right.weekly_achievements_per_hour)}</span>
+                    </div>
+                ` : ''}
             </article>
-        `);
-    }
+        `;
+    }).join('');
 }
 
 function renderRecent(players) {
@@ -722,10 +723,11 @@ function renderLatestAchievements(players) {
                     <div class="rare-item latest-achievement">
                         <img src="${escapeAttribute(achievement.game_image || gameFallbackImage)}" data-final-fallback="${gameFallbackImage}" alt="" loading="lazy">
                         <div>
-                            <strong>${sourceBadge(achievement.platform)} ${escapeHtml(achievement.name)}</strong>
-                            <span>${escapeHtml(achievement.description || 'No description available.')}</span>
+                            <strong>${escapeHtml(achievement.name)}</strong>
+                            <span>${escapeHtml(achievement.game_name || 'Unknown game')} | ${escapeHtml(achievement.description || 'No description available.')}</span>
                             <span>${unlockDayFormatter.format(new Date(achievement.unlock_time * 1000))}</span>
                         </div>
+                        ${sourceBadge(achievement.platform)}
                     </div>
                 `).join('') || '<p>No dated achievements available for this player.</p>'}
             </div>

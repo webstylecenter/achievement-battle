@@ -131,6 +131,8 @@ final class IncrementalBattleService
     private function contexts(): array
     {
         $contexts = [];
+        $cached = $this->cache->read('steam-game-names');
+        $names = is_array($cached['names'] ?? null) ? $cached['names'] : [];
         $excluded = $this->config->excludedAppIds();
 
         foreach ($this->config->players() as $player) {
@@ -144,6 +146,9 @@ final class IncrementalBattleService
 
                 if ($appId !== null && !isset($excluded[$appId])) {
                     $games[$appId] = $game;
+                    if (is_string($game['name'] ?? null) && $game['name'] !== '') {
+                        $names[$appId] = $game['name'];
+                    }
                 }
             }
 
@@ -158,6 +163,8 @@ final class IncrementalBattleService
                 ),
             ];
         }
+
+        $this->cache->write('steam-game-names', ['names' => $names]);
 
         return $contexts;
     }

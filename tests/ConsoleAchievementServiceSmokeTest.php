@@ -116,6 +116,7 @@ PHP,
         || $peter['playstation']['lifetime_completed_games'] !== 1
         || $peter['playstation']['battle_points'] !== 25.0
         || count($peter['playstation']['recent_achievements']) !== 1
+        || $peter['playstation']['recent_achievements'][0]['game_name'] !== 'A game'
         || $peter['playstation']['recent_achievements'][0]['description'] !== 'Test description'
         || $peter['playstation']['rare_count'] !== 1
         || array_sum($peter['playstation']['unlock_days']) !== 1

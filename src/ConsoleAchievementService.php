@@ -321,6 +321,7 @@ final class ConsoleAchievementService
                         'name' => is_string($achievement['name'] ?? null) ? $achievement['name'] : $achievementId,
                         'description' => is_string($achievement['description'] ?? null)
                             ? $achievement['description'] : '',
+                        'game_name' => $gameName,
                         'game_image' => $this->safeImage($achievement['image'] ?? null) ?: $image,
                         'unlock_time' => $unlockedAt,
                         'platform' => $platform,

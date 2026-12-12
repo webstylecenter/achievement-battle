@@ -379,9 +379,21 @@ h1 {
 }
 
 .stats-grid {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    display: flex;
+    flex-wrap: wrap;
     gap: 1rem;
+}
+
+.stats-grid > .stat-card {
+    flex: 1 1 30%;
+}
+
+.stats-grid:has(> :nth-child(5)) > :nth-child(-n+2) {
+    flex-basis: 45%;
+}
+
+.stat-winner {
+    color: var(--gold);
 }
 
 .stat-card,
@@ -640,8 +652,12 @@ h1 {
 }
 
 .latest-achievement {
-    grid-template-columns: 72px minmax(0, 1fr);
     overflow-wrap: anywhere;
+}
+
+.latest-achievement > .source-badge {
+    display: inline-flex;
+    margin: 0;
 }
 
 .rarity-percent {
@@ -817,8 +833,8 @@ h1 {
         min-height: 0;
     }
 
-    .stats-grid {
-        grid-template-columns: repeat(2, 1fr);
+    .stats-grid > .stat-card {
+        flex-basis: 45%;
     }
 
     .shared-row {
@@ -849,6 +865,7 @@ h1 {
     .recent-columns,
     .rarity-columns,
     .stats-grid {
+        display: grid;
         grid-template-columns: 1fr;
     }
 
