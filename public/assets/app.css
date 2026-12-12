@@ -1099,6 +1099,37 @@ h1 {
 
 .rare-heading span { color: var(--gold); font-size: .9rem; }
 .history-card { margin-top: 1rem; }
+.history-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    margin-bottom: 1rem;
+}
+.history-heading .panel-title { margin: 0; }
+.history-period {
+    display: flex;
+    margin-left: auto;
+    padding: .2rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--bg);
+}
+.history-period button {
+    border: 0;
+    border-radius: inherit;
+    padding: .55rem clamp(.4rem, 2vw, .9rem);
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: .8rem;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.history-period button:hover { color: var(--text); }
+.history-period button[aria-pressed="true"] { background: #335679; color: var(--text); }
 .history-legend { justify-content: flex-start; flex-wrap: wrap; margin-bottom: 1rem; }
 .history-player:first-child, .history-series .side-0 { color: var(--peter); }
 .history-player:last-child, .history-series .side-1 { color: var(--florian); }
@@ -1112,6 +1143,7 @@ h1 {
 .history-chart svg { width: 100%; height: clamp(10rem, 24vw, 18rem); }
 .history-scale { display: flex; flex-direction: column; justify-content: space-between; text-align: right; }
 .history-dates { grid-column: 2; }
+.history-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0; text-align: center; }
 .history-grid { fill: none; stroke: currentColor; opacity: .25; }
 .history-series .area { fill: currentColor; opacity: .12; }
 .history-series .line { fill: none; stroke: currentColor; stroke-width: 2; vector-effect: non-scaling-stroke; }
