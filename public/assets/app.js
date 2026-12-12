@@ -884,18 +884,44 @@ function renderAchievementScore([left, right], settings) {
     document.getElementById('achievement-score').hidden = false;
 }
 
+const historyButtons = document.querySelectorAll('.history-period button');
+for (const button of historyButtons) {
+    button.addEventListener('click', () => {
+        for (const option of historyButtons) {
+            option.setAttribute('aria-pressed', String(option === button));
+        }
+        if (battleData !== null) {
+            renderAchievementHistory(displayPlayers(battleData.players));
+        }
+    });
+}
+
 function renderAchievementHistory(players) {
     const card = document.getElementById('achievement-history');
     const plot = document.getElementById('history-plot');
-    const start = Date.parse('2025-01-01');
+    const period = document.querySelector('.history-period [aria-pressed="true"]').value;
     const today = Date.parse(new Date().toISOString().slice(0, 10));
+    const dayMs = 86_400_000;
+    const date = new Date(today);
+    let start = today;
+    let end = today;
+    if (period === 'week') {
+        start -= ((date.getUTCDay() + 6) % 7) * dayMs;
+        end = start + 6 * dayMs;
+    } else if (period === 'year') {
+        start = date.setUTCFullYear(date.getUTCFullYear() - 1);
+    }
+
     const series = players.map((player) => {
         const counts = new Map();
         for (const days of player.unlock_days) {
             for (const [day, count] of Object.entries(days)) {
                 const time = Date.parse(day);
-                if (Number.isFinite(time) && time <= today) {
-                    // Carry earlier unlocks into the opening balance.
+                if (Number.isFinite(time) && time <= today && (period !== 'week' || time >= start)) {
+                    if (period === 'all') {
+                        start = Math.min(start, time);
+                    }
+                    // Carry earlier unlocks into the year's opening balance.
                     const bucket = Math.max(start, time);
                     counts.set(bucket, (counts.get(bucket) ?? 0) + count);
                 }
@@ -905,7 +931,8 @@ function renderAchievementHistory(players) {
     });
     const totals = series.map((entries) => entries.reduce((sum, [, count]) => sum + count, 0));
     const ceiling = Math.max(2, 2 * Math.ceil(Math.max(...totals) / 2));
-    const x = (time) => (1000 * (time - start) / Math.max(1, today - start)).toFixed(2);
+    const width = period === 'week' ? 7 * dayMs : Math.max(dayMs, end - start);
+    const x = (time) => (1000 * (time - start) / width).toFixed(2);
     const y = (count) => (200 - 200 * count / ceiling).toFixed(2);
     const paths = series.map((entries) => {
         let total = 0;
@@ -918,29 +945,32 @@ function renderAchievementHistory(players) {
                 path += `H${x(time)}V${y(total)}`;
             }
         }
-        return path + 'H1000';
+        return path + (period === 'week' ? `H${x(today + dayMs)}` : 'H1000');
     });
     const legend = players.map((player, index) => `
         <span class="history-player">${escapeHtml(player.name)} · ${numberFormatter.format(totals[index])}</span>`).join('');
     card.hidden = false;
-    if (totals.every((total) => total === 0)) {
+    if (period !== 'week' && totals.every((total) => total === 0)) {
         plot.textContent = 'No dated unlocks available for this platform.';
         return;
     }
 
     const dateLabel = (time) => new Date(time).toLocaleDateString('en-GB', {timeZone: 'UTC', dateStyle: 'medium'});
+    const labels = period === 'week'
+        ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+        : [dateLabel(start), dateLabel(end)];
     plot.innerHTML = `
         <div class="history-legend">${legend}</div>
         <div class="history-chart">
             <div class="history-scale">${[ceiling, ceiling / 2, 0].map((n) => `<span>${numberFormatter.format(n)}</span>`).join('')}</div>
-            <svg viewBox="0 0 1000 200" preserveAspectRatio="none" role="img" aria-label="Cumulative dated unlocks from ${dateLabel(start)} to ${dateLabel(today)}">
+            <svg viewBox="0 0 1000 200" preserveAspectRatio="none" role="img" aria-label="Cumulative dated unlocks from ${dateLabel(start)} to ${dateLabel(end)}">
                 <path class="history-grid" d="M0 0H1000 M0 100H1000 M0 200H1000"/>
                 <g class="history-series">
                     ${paths.map((d, i) => `<path class="area side-${i}" d="${d}V200H0Z"/>`).join('')}
                     ${paths.map((d, i) => `<path class="line side-${i}" d="${d}"/>`).join('')}
                 </g>
             </svg>
-            <div class="history-dates"><span>${dateLabel(start)}</span><span>${dateLabel(today)}</span></div>
+            <div class="history-dates${period === 'week' ? ' history-week' : ''}">${labels.map((label) => `<span>${label}</span>`).join('')}</div>
         </div>`;
     if (!reducedMotion && 'IntersectionObserver' in window && !card.classList.contains('revealed')) {
         historyObserver ??= new IntersectionObserver(([entry]) => {

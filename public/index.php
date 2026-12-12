@@ -112,7 +112,14 @@
             </div>
             <div class="stats-grid" id="stats-grid"></div>
             <article class="stat-card history-card" hidden id="achievement-history">
-                <h3 class="panel-title">Lifetime achievement history</h3>
+                <div class="history-heading">
+                    <h3 class="panel-title">Lifetime achievement history</h3>
+                    <div class="history-period" role="group" aria-label="History period">
+                        <button type="button" value="week" aria-pressed="false">This week</button>
+                        <button type="button" value="year" aria-pressed="true">Past year</button>
+                        <button type="button" value="all" aria-pressed="false">All time</button>
+                    </div>
+                </div>
                 <div id="history-plot"></div>
             </article>
         </section>
