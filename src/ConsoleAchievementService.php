@@ -314,8 +314,11 @@ final class ConsoleAchievementService
                 $score['achievement_count'] += $countsForBattle ? 1 : 0;
 
                 if ($unlockedAt !== null) {
-                    $day = gmdate('Y-m-d', $unlockedAt);
-                    $score['unlock_days'][$day] = ($score['unlock_days'][$day] ?? 0) + 1;
+                    if ($countsForBattle) {
+                        $day = gmdate('Y-m-d', $unlockedAt);
+                        $score['unlock_days'][$day] = ($score['unlock_days'][$day] ?? 0) + 1;
+                    }
+
                     $lastUnlocked = max($lastUnlocked, $unlockedAt);
                     $score['recent_achievements'][] = [
                         'name' => is_string($achievement['name'] ?? null) ? $achievement['name'] : $achievementId,

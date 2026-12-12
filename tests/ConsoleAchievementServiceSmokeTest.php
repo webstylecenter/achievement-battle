@@ -106,6 +106,15 @@ PHP,
     ];
 
     $result = (new ConsoleAchievementService(new AppConfig($directory)))->enrich($snapshot);
+    $laterBattle = $snapshot;
+    $laterBattle['competition'] = ['mode' => 'fixed', 'timestamp' => $month->modify('+1 month')->getTimestamp()];
+    $filtered = (new ConsoleAchievementService(new AppConfig($directory)))->enrich($laterBattle);
+    $score = $filtered['players'][0]['platform_scores']['playstation'];
+
+    if ($score['achievement_count'] !== 0 || $score['unlock_days'] !== [] || $score['lifetime_achievement_count'] !== 1) {
+        throw new RuntimeException('Pre-battle trophies should only count towards lifetime totals.');
+    }
+
     $peter = $result['players'][0]['platform_scores'];
     $florian = $result['players'][1]['platform_scores'];
 
