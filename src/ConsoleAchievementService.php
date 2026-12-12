@@ -211,6 +211,7 @@ final class ConsoleAchievementService
             'battle_points' => $player['battle_points'] ?? 0,
             'rare_count' => $player['rare_count'] ?? 0,
             'unlock_days' => $player['unlock_days'] ?? [],
+            'week_days' => $player['week_days'] ?? [],
             'rare_achievements' => $player['rare_achievements'] ?? [],
             'recent_games' => $player['recent_games'] ?? [],
             'recent_achievements' => $player['recent_achievements'] ?? [],
@@ -229,6 +230,7 @@ final class ConsoleAchievementService
      *     hours_played: int,
      *     monthly_achievement_count: int,
      *     battle_points: float, rare_count: int, unlock_days: array<string, int>,
+     *     week_days: array<string, int>,
      *     month_buckets: array<int, int>,
      *     rare_achievements: list<array<string, mixed>>,
      *     recent_achievements: list<array<string, mixed>>,
@@ -254,6 +256,7 @@ final class ConsoleAchievementService
             'battle_points' => 0.0,
             'rare_count' => 0,
             'unlock_days' => [],
+            'week_days' => [],
             'rare_achievements' => [],
             'recent_games' => [],
             'recent_achievements' => [],
@@ -262,6 +265,7 @@ final class ConsoleAchievementService
         $seenGames = [];
         $now = time();
         $timezone = new DateTimeZone('Europe/Amsterdam');
+        $weekStart = (new DateTimeImmutable('monday this week 00:00', $timezone))->getTimestamp();
 
         foreach ($games as $game) {
             if (!is_array($game)) {
@@ -340,6 +344,11 @@ final class ConsoleAchievementService
                     }
 
                     $date = (new DateTimeImmutable('@' . $unlockedAt))->setTimezone($timezone);
+                    if ($unlockedAt >= $weekStart) {
+                        $localDay = $date->format('Y-m-d');
+                        $score['week_days'][$localDay] = ($score['week_days'][$localDay] ?? 0) + 1;
+                    }
+
                     $bucket = $date->modify('first day of this month')->setTime(0, 0, 0)->getTimestamp();
                     $score['month_buckets'][$bucket] = ($score['month_buckets'][$bucket] ?? 0) + 1;
                 }

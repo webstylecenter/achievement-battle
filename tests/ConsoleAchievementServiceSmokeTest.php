@@ -115,6 +115,10 @@ PHP,
         throw new RuntimeException('Pre-battle trophies should only count towards lifetime totals.');
     }
 
+    if ($score['week_days'] !== [substr($now, 0, 10) => 1]) {
+        throw new RuntimeException('Weekly trophies must use Dutch dates independently of the battle start.');
+    }
+
     $peter = $result['players'][0]['platform_scores'];
     $florian = $result['players'][1]['platform_scores'];
 
