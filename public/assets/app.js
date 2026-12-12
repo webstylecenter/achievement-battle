@@ -204,6 +204,8 @@ function displayPlayers(players) {
             hours_played: currentPlatform !== 'playstation'
                 ? Number(sources.pc?.hours_played ?? 0)
                 : 0,
+            steam_achievements_per_hour: steamAchievementsPerHour(sources.pc),
+            weekly_achievements_per_hour: sources.pc?.weekly_achievements_per_hour ?? null,
             battle_points: Math.round(sum('battle_points')),
             rare_count: sum('rare_count'),
             unlock_days: selected.map((source) => source.unlock_days ?? {}),
@@ -610,6 +612,17 @@ function launchConfetti(winnerKey) {
     }, 5200);
 }
 
+function steamAchievementsPerHour(score) {
+    const hours = score?.playtime_minutes != null ? score.playtime_minutes / 60 : score?.hours_played;
+    return hours > 0 ? score.lifetime_achievement_count / hours : null;
+}
+
+function formatAchievementRate(value) {
+    return Number.isFinite(value)
+        ? new Intl.NumberFormat('nl-NL', {minimumFractionDigits: 2, maximumFractionDigits: 2}).format(value)
+        : '—';
+}
+
 function renderStats(players, competition) {
     const [left, right] = players;
     const metrics = competition.starts_at
@@ -646,6 +659,27 @@ function renderStats(players, competition) {
             </div>
         </article>
     `).join('');
+
+    if (currentPlatform !== 'playstation') {
+        statsGrid.insertAdjacentHTML('beforeend', `
+            <article class="stat-card">
+                <div class="stat-title">${currentPlatform === 'all' ? 'Steam achievements per hour' : 'Achievements per hour'}</div>
+                <div class="stat-comparison">
+                    <strong>${formatAchievementRate(left.steam_achievements_per_hour)}</strong>
+                    <span>VS</span>
+                    <strong>${formatAchievementRate(right.steam_achievements_per_hour)}</strong>
+                </div>
+                <div class="stat-names">
+                    <span>${escapeHtml(left.name)}</span>
+                    <span>${escapeHtml(right.name)}</span>
+                </div>
+                <div class="stat-names" title="Approximate rate over the last seven days; requires seven days of playtime history.">
+                    <span>Last week: ${formatAchievementRate(left.weekly_achievements_per_hour)}</span>
+                    <span>Last week: ${formatAchievementRate(right.weekly_achievements_per_hour)}</span>
+                </div>
+            </article>
+        `);
+    }
 }
 
 function renderRecent(players) {

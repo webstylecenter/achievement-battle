@@ -31,6 +31,7 @@ final class BattleApplicationService
     public function refresh(): array
     {
         $snapshot = $this->historical->enrich($this->battle->refresh());
+        $snapshot = (new PlaytimeHistory($this->cache))->enrich($snapshot);
         $this->cache->write(self::SNAPSHOT_KEY, $snapshot);
 
         return $snapshot;

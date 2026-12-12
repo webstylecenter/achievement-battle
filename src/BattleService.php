@@ -390,6 +390,7 @@ final class BattleService
             'games_with_achievements' => $gamesWithAchievements,
             'games_included' => count($games),
             'hours_played' => round($playtime / 60),
+            'playtime_minutes' => $playtime,
             'recent_games' => $this->recentGames($games, $player['recent_raw'] ?? []),
             'rare_achievements' => $this->rareAchievements($games, $achievementData),
             'sync' => $sync,

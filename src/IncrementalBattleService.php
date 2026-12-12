@@ -677,6 +677,7 @@ final class IncrementalBattleService
             'games_with_achievements' => $gamesWithAchievements,
             'games_included' => count($context['games']),
             'hours_played' => round($minutes / 60),
+            'playtime_minutes' => $minutes,
             'recent_games' => $this->recentGames($context['games'], $context['recent']),
             'rare_achievements' => [],
             'sync' => ['pending_games' => $status['pending'], 'missing_games' => $status['missing']],
