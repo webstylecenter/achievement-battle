@@ -205,6 +205,8 @@ final class ConsoleAchievementService
             'lifetime_completed_games' => $player['lifetime_completed_games'] ?? 0,
             'games_with_achievements' => $player['games_with_achievements'] ?? 0,
             'hours_played' => $player['hours_played'] ?? 0,
+            'playtime_minutes' => $player['playtime_minutes'] ?? null,
+            'weekly_achievements_per_hour' => $player['weekly_achievements_per_hour'] ?? null,
             'monthly_achievement_count' => $player['monthly_achievement_count'] ?? 0,
             'battle_points' => $player['battle_points'] ?? 0,
             'rare_count' => $player['rare_count'] ?? 0,
