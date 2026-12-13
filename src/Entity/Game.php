@@ -12,6 +12,7 @@ use ApiPlatform\Metadata\QueryParameter;
 use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity]
+#[ORM\Table(name: 'game')]
 #[ApiResource(operations: [
     new GetCollection(
         uriTemplate: '/admin/games',

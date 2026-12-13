@@ -14,6 +14,7 @@ async function load() {
     for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value)
     try {
         const response = await fetch('/api/admin/games?' + params, { signal: controller.signal })
+        if (!response.ok || response.redirected) throw Error()
         games.value = await response.json()
     } catch (e) {
         if (e.name !== 'AbortError') status.value = 'Could not load games. Please sign in again.'

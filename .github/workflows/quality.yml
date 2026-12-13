@@ -39,7 +39,20 @@ jobs:
           php bin/console battle:import tests/fixtures | grep 'Imported 4 new'
           php bin/console battle:import tests/fixtures | grep 'Imported 0 new'
   frontend:
-    name: Vue, SCSS, PlayStation and Chromium
+    name: Vue, SCSS, PlayStation and Chromium on MariaDB
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_DATABASE: battle
+          MARIADB_USER: battle
+          MARIADB_PASSWORD: ci-only
+          MARIADB_RANDOM_ROOT_PASSWORD: 'yes'
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=15
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -50,7 +63,7 @@ jobs:
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
         with:
           php-version: '8.5'
-          extensions: curl, gd, intl, mbstring, pdo_sqlite, sodium, xml
+          extensions: curl, gd, intl, mbstring, pdo_mysql, sodium, xml
           coverage: none
       - run: composer install --prefer-dist --no-interaction --no-progress --no-dev
       - run: npm ci
@@ -64,6 +77,8 @@ jobs:
           sed -i "s/^APP_SECRET=.*/APP_SECRET=$(openssl rand -hex 32)/" .env
           TEST_PASSWORD_HASH=$(php -r 'echo password_hash("test-battle-only", PASSWORD_BCRYPT);')
           echo "ADMIN_PASSWORD_HASH='$TEST_PASSWORD_HASH'" > .env.local
+          echo 'DATABASE_URL="mysql://battle:ci-only@127.0.0.1:3306/battle?serverVersion=10.11.0-MariaDB&charset=utf8mb4"' >> .env.local
           php bin/console doctrine:migrations:migrate -n
+          php bin/console doctrine:schema:validate
           php bin/console battle:import tests/fixtures
           npm test
