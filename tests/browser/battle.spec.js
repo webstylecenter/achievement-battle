@@ -4,12 +4,19 @@ test.beforeEach(async ({ page }) => {
         route.fulfill({ path: 'public/assets/game-fallback.svg', contentType: 'image/svg+xml' }),
     )
 })
-for (const width of [390, 1400]) {
+for (const width of [320, 390, 1400]) {
     test('Dashboard at ' + width, async ({ page }) => {
         await page.setViewportSize({ width, height: 900 })
         await page.goto('/')
         await expect(page.locator('.counter')).toHaveText(['1', '2'])
         await expect(page.locator('.stat-card:not(.history-card)')).toHaveCount(5)
+        if (width <= 390) {
+            const controls = await page.locator('.battle-controls').boundingBox()
+            const title = await page.locator('.hero .eyebrow').boundingBox()
+            expect(controls.y + controls.height).toBeLessThanOrEqual(title.y)
+            const right = await page.locator('#monthly-right-name').boundingBox()
+            expect(right.x + right.width).toBeLessThanOrEqual(width)
+        }
         await page.locator('#monthly-history-toggle').click()
         await expect(page.locator('#monthly-history')).toBeVisible()
         await page.locator('[value=week]').click()

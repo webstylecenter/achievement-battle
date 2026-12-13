@@ -7,9 +7,6 @@ export const dateFormatter = formatter(Intl.DateTimeFormat, {
 })
 export const dayFormatter = formatter(Intl.DateTimeFormat, {
     dateStyle: 'medium',
-})
-export const unlockDayFormatter = formatter(Intl.DateTimeFormat, {
-    dateStyle: 'medium',
     timeZone: 'Europe/Amsterdam',
 })
 export const historyMonthFormatter = formatter(Intl.DateTimeFormat, {

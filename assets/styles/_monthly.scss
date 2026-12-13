@@ -330,7 +330,7 @@
     }
 
     .monthly-battle-row {
-        grid-template-columns: 72px minmax(130px, 1fr) 72px;
+        grid-template-columns: 72px minmax(0, 1fr) 72px;
         gap: 0.6rem;
     }
 

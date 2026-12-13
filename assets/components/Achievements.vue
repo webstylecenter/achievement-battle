@@ -1,6 +1,6 @@
 <script setup>
 import { t, locale } from '../i18n'
-import { numberFormatter, unlockDayFormatter } from '../battle'
+import { numberFormatter, dayFormatter } from '../battle'
 import GameImage from './GameImage.vue'
 import PlatformBadge from './PlatformBadge.vue'
 const props = defineProps(['players', 'rare'])
@@ -48,7 +48,7 @@ const field = rarity ? 'rare_achievements' : 'recent_achievements'
                                     >{{ a.game_name || t('unknownGame') }} |
                                     {{ a.description || t('noDescription') }}</span
                                 >
-                                <span>{{ unlockDayFormatter.format(new Date(a.unlock_time * 1000)) }}</span>
+                                <span>{{ dayFormatter.format(new Date(a.unlock_time * 1000)) }}</span>
                             </div>
                             <PlatformBadge :platform="a.platform" />
                         </template>

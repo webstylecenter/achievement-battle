@@ -36,7 +36,7 @@ const rows = computed(() =>
             </div>
             <span class="monthly-range" id="monthly-range"
                 >{{ dayFormatter.format(new Date(month.starts_at)) }} –
-                {{ dayFormatter.format(new Date(month.ends_at)) }}</span
+                {{ dayFormatter.format(new Date(Date.parse(month.ends_at) - 1)) }}</span
             >
         </div>
 
