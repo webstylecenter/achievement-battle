@@ -32,7 +32,7 @@ jobs:
       - name: Validate Symfony, database and repeatable import
         run: |
           cp .env.example .env
-          export APP_SECRET=$(openssl rand -hex 32)
+          sed -i "s/^APP_SECRET=.*/APP_SECRET=$(openssl rand -hex 32)/" .env
           php bin/console lint:container
           php bin/console doctrine:migrations:migrate -n
           php bin/console doctrine:schema:validate
@@ -61,8 +61,9 @@ jobs:
       - name: Test dashboard and authenticated administration
         run: |
           cp .env.example .env
-          export APP_SECRET=$(openssl rand -hex 32)
-          export TEST_PASSWORD_HASH=$(php -r 'echo password_hash("test-battle-only", PASSWORD_BCRYPT);')
+          sed -i "s/^APP_SECRET=.*/APP_SECRET=$(openssl rand -hex 32)/" .env
+          TEST_PASSWORD_HASH=$(php -r 'echo password_hash("test-battle-only", PASSWORD_BCRYPT);')
+          echo "ADMIN_PASSWORD_HASH='$TEST_PASSWORD_HASH'" > .env.local
           php bin/console doctrine:migrations:migrate -n
           php bin/console battle:import tests/fixtures
           npm test

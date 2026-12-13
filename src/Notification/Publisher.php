@@ -11,6 +11,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Mercure\Hub;
 use Symfony\Component\Mercure\Jwt\StaticTokenProvider;
 use Symfony\Component\Mercure\Update;
+use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Throwable;
 
 final readonly class Publisher
@@ -22,6 +23,7 @@ final readonly class Publisher
         #[Autowire('%env(VAPID_PUBLIC_KEY)%')] private string $publicKey,
         #[Autowire('%env(VAPID_PRIVATE_KEY)%')] private string $privateKey,
         #[Autowire('%env(VAPID_SUBJECT)%')] private string $subject,
+        private ?HttpClientInterface $http = null,
     ) {
     }
 
@@ -30,7 +32,7 @@ final readonly class Publisher
         $message = json_encode(compact('player', 'achievement', 'game'), JSON_THROW_ON_ERROR);
         if ($this->url !== '') {
             try {
-                $hub = new Hub($this->url, new StaticTokenProvider($this->token));
+                $hub = new Hub($this->url, new StaticTokenProvider($this->token), httpClient: $this->http);
                 $hub->publish(new Update('urn:battle:achievements', $message));
             } catch (Throwable $e) {
                 error_log('Mercure publication failed: ' . $e::class);

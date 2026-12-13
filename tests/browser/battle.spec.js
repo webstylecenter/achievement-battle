@@ -51,3 +51,19 @@ test('Admin login, CSRF, filters, settings and image override', async ({ page })
     await page.getByText('Sign out').click()
     await expect(page).toHaveURL(/8091\/$/)
 })
+
+test('A live unlock displays the player, achievement and game', async ({ page }) => {
+    await page.route('**/api/battle', async (route) => {
+        const response = await route.fetch()
+        const data = await response.json()
+        await route.fulfill({ json: { ...data, hub: '/events' } })
+    })
+    await page.route('**/events?*', (route) =>
+        route.fulfill({
+            contentType: 'text/event-stream',
+            body: 'data: {"player":"Peter","achievement":"Second","game":"Test game"}\n\n',
+        }),
+    )
+    await page.goto('/')
+    await expect(page.locator('.toasts article').first()).toHaveText('Peter unlocked Second · Test game')
+})

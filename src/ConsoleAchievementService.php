@@ -6,15 +6,13 @@ namespace AchievementBattle;
 
 use DateTimeImmutable;
 use DateTimeZone;
-use JsonException;
-use RuntimeException;
 use Throwable;
 
 final class ConsoleAchievementService
 {
     private readonly AchievementPoints $points;
 
-    public function __construct(private readonly AppConfig $config, private readonly ?CacheRepository $cache = null)
+    public function __construct(private readonly AppConfig $config, private readonly CacheRepository $cache)
     {
         $this->points = $config->achievementPoints();
     }
@@ -31,10 +29,8 @@ final class ConsoleAchievementService
             return $snapshot;
         }
 
-        $import = $this->cache === null ? $this->loadImport() : ($this->cache->read('console-achievements') ?? []);
-        $importModifiedAt = $this->cache !== null
-            ? $this->cache->modifiedAt('console-achievements')
-            : @filemtime($this->config->rootDirectory() . '/var/import/console-achievements.json');
+        $import = $this->cache->read('console-achievements') ?? [];
+        $importModifiedAt = $this->cache->modifiedAt('console-achievements');
         $metadata = $import['_sync'] ?? null;
         $sync = is_array($metadata) && is_array($metadata['playstation'] ?? null) ? $metadata['playstation'] : [];
         $lastSuccessTimes = [];
@@ -147,51 +143,6 @@ final class ConsoleAchievementService
         ];
 
         return $snapshot;
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function loadImport(): array
-    {
-        $path = $this->config->rootDirectory() . '/var/import/console-achievements.json';
-
-        if (!is_file($path)) {
-            return [];
-        }
-
-        if (!is_readable($path)) {
-            throw new RuntimeException(
-                'Console achievements import is not readable by PHP. Check var/import permissions.',
-            );
-        }
-
-        $contents = @file_get_contents($path);
-
-        if (!is_string($contents)) {
-            throw new RuntimeException('Unable to read console achievements import.');
-        }
-
-        try {
-            $data = json_decode($contents, true, 512, JSON_THROW_ON_ERROR);
-        } catch (JsonException $exception) {
-            error_log('Invalid console achievement import: ' . $exception->getMessage());
-            return [];
-        }
-
-        if (!is_array($data)) {
-            return [];
-        }
-
-        $players = [];
-
-        foreach ($data as $key => $value) {
-            if (is_string($key) && is_array($value)) {
-                $players[$key] = $value;
-            }
-        }
-
-        return $players;
     }
 
     /**

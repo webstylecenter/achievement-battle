@@ -20,7 +20,7 @@ final readonly class CacheRepository
         if (!$row || !is_numeric($row['modified']) || !is_string($row['payload'])) {
             return null;
         }
-        if (($maxAgeSeconds !== null && time() - (int) $row['modified'] > $maxAgeSeconds)) {
+        if ($maxAgeSeconds !== null && time() - (int) $row['modified'] > $maxAgeSeconds) {
             return null;
         }
 
@@ -60,11 +60,11 @@ final readonly class CacheRepository
     {
         $prefix = 'achievements-' . $player . '-';
         $ids = [];
-        foreach (
-            $this->db->fetchFirstColumn('SELECT record_id FROM battle_record WHERE record_id LIKE ?', [
-            $prefix . '%',
-            ]) as $key
-        ) {
+        $keys = $this->db->fetchFirstColumn(
+            'SELECT record_id FROM battle_record WHERE record_id LIKE ?',
+            [$prefix . '%'],
+        );
+        foreach ($keys as $key) {
             if (!is_string($key)) {
                 continue;
             }

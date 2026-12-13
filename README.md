@@ -1,76 +1,138 @@
 # Achievement Battle
 
-A one-page PHP dashboard that compares the Steam achievements of Peter van Dam and Florian.
+Symfony 8.2 and API Platform serve the two-player Steam and PlayStation dashboard. Vue 3 components live in `assets/components`. Vite compiles SCSS and writes versioned assets and an HTML entry point to `public/build`. Symfony serves that entry point on `/`, `/admin/` and `/notifications`.
 
-## What it includes
+## Upgrade an existing server safely
 
-- Full-screen battle reveal with animated counters and progress bars.
-- Tekken-style intro: both fighter portraits slide in from the sides and collide with an impact/shake effect.
-- 2-second accelerating score reveal and winner confetti.
-- A battle score that can start at a configured date or at a player's Steam account creation date.
-- Lifetime achievement totals after exclusions for comparison/debugging.
-- Perfect-game counts derived from the achievement data returned by Steam.
-- Recently played games with Steam artwork and a local fallback image when Steam artwork is unavailable.
-- Shared-game comparison focused on unfinished games both players actually played, sorted by recent activity.
-- Rarest unlocked achievements when Steam returns global rarity data; the whole section disappears when it does not.
-- Game exclusions and fighter portraits configured through `config/config.php` only.
-- Disk caching plus conservative retry/backoff for Steam API rate limiting.
-- DDEV configuration.
-
-Cookie Clicker (Steam AppID `1454400`) is excluded by default.
-
-## Requirements
-
-- DDEV
-- A Steam Web API key
-- Both Steam profiles must expose their game details publicly enough for Steam's player/game APIs.
-
-Create a Steam Web API key at:
-
-https://steamcommunity.com/dev/apikey
-
-Do not expose the key in JavaScript or commit it to Git.
-
-## Local setup
+1. Stop the old refresh cron and PSN timer. Back up the entire old `var` directory **before clearing any cache**, retaining modification times. Also back up `.env`, `.env.console`, `config/config.php` and any custom assets outside the web root. Keep the previous release available for rollback.
+2. Install a separate release using the instructions below. Start from the new `.env.example`. Transfer Steam and scoring values from the old environment. Keep PSN credentials in `.env.console`, readable only by the sync account. Preserve the two player keys. Copy any custom competition configuration and portraits.
+3. Run database migrations. Then pass the **old var directory** to the offline command, before scheduling any sync.
 
 ```bash
-cp .env.example .env
-nano .env
+php bin/console battle:import /srv/backups/achievement/var
+php bin/console battle:import /srv/backups/achievement/var
 ```
 
-Set:
+The second pass should report zero new records. The importer skips existing keys, rolls back a failed batch, leaves source files intact and never contacts Steam. It handles battle snapshots, game names, achievement fingerprints, rarity data, failure and cooldown records, playtime samples and `import/console-achievements.json`. Monthly summaries are recomputed. The source documents live in `battle_record`. Each dated unlock has a separate row in `battle_unlock`. The game catalogue and subscriptions have their own tables. Keep `var/import` available to the Node importer, including the private PSN refresh token. It is not imported into SQL.
 
-```dotenv
-STEAM_API_KEY=your_key_here
-```
+4. Compare both counters, recent entries, platforms and exclusions with the old site. New installations exclude Cookie Clicker. The importer restores the exclusion list from the old snapshot when available. Review it before the first live sync. Test the dashboard without Steam credentials if needed.
+5. Switch the document root to the new release and start the new jobs. Retire `bin/refresh.php` and `public/api.php`. For rollback stop the new jobs, restore the previous release and preserved files and restart the old jobs. Never run both schedulers together.
 
-Then:
+## DDEV
+
+Use a fresh checkout. For an existing installation preserve the old files first. The setup command creates `.env` only if absent. If reusing an existing `.env`, merge the new variables, set a random secret and specify the DDEV database URL first.
 
 ```bash
 ddev start
-ddev exec php bin/refresh.php
-ddev launch
+ddev battle-setup
+ddev battle security:hash-password
 ```
 
-The first refresh is the heaviest one because Steam exposes player achievement details per game. Later refreshes reuse the cached result until a game's playtime or last-played timestamp changes.
+Put the generated hash in `ADMIN_PASSWORD_HASH` in single quotes. Sign in as `admin` at `/admin/`. Supply a [Steam API key](https://steamcommunity.com/dev/apikey) there. Both Steam profiles must expose game details. For an upgrade run `ddev battle battle:import /var/www/html/legacy/var` with the backup mounted at that location before syncing.
 
-## Achievement sync
+```bash
+ddev battle battle:sync steam
+ddev battle battle:thumbnails
+ddev quality
+ddev npm run watch
+```
 
-The application deliberately uses `ISteamUserStats/GetPlayerAchievements` for the actual achievement data. `IPlayerService/GetAchievementsProgress` looks attractive because it is batched, but it requires Steam user authentication in situations where a normal Web API key receives an unauthorized response. Treating that response as an empty list was the cause of the earlier `0/0` snapshot.
+DDEV uses PHP 8.5, MariaDB 10.11 and Node 24. Its URL is `mysql://db:db@db:3306/db?serverVersion=10.11.0-MariaDB&charset=utf8mb4`. The scripts also expose `ddev phpstan` and `ddev battle list battle`.
 
-The sync now behaves defensively:
+## Production installation
 
-- requests are sent with low concurrency and a delay between batches;
-- network failures, HTTP 429 and server errors are retried with backoff;
-- unchanged games are loaded from disk cache;
-- when a changed game temporarily fails, its previous cached achievement data can be retained and is reported as stale;
-- if Steam fails for a game for which no usable cache exists, the refresh fails and the previous battle snapshot remains untouched.
+Use PHP 8.4 or newer with FPM and CLI, Composer 2, Node 24 and npm. Enable curl, GD with WebP, sodium, OpenSSL, mbstring, intl, XML and the appropriate PDO extension. Set PHP `upload_max_filesize` to at least 5M and `post_max_size` above 10M. Configure a dedicated database and account. Use a fresh release directory with a persistent `public/uploads` and `var/import`. Keep `var/cache` release-local. Allow the web process to write uploads and Symfony cache, and the sync account to write the import directory. Keep secrets out of `public`.
 
-This is intentionally slower on the first run, but it prevents a partial Steam response from silently becoming a low or zero score.
+```bash
+umask 027
+cp -n .env.example .env
+openssl rand -hex 32
+composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction
+composer check-platform-reqs
+npm ci --include=dev
+npm run build
+npm ci --prefix tools/console-importer
+```
+
+Store the generated secret in `APP_SECRET` and back it up. It protects the Steam key in SQL. Keep it stable. Use `APP_ENV=prod`, `APP_DEBUG=0` and set `DATABASE_URL`. For MariaDB use `mysql://USER:PASSWORD@127.0.0.1:3306/battle?serverVersion=10.11.0-MariaDB&charset=utf8mb4` with URL-encoded credentials and the actual server version. The example defaults to local SQLite for small installations. If using SQLite, keep the database outside disposable releases and allow both processes to write its directory.
+
+```bash
+php bin/console security:hash-password
+```
+
+Set `ADMIN_PASSWORD_HASH='…'` with the command output before allowing traffic. Use a long unique password. Restrict read access to `.env` to the deployment and PHP accounts.
+
+```bash
+php bin/console doctrine:migrations:migrate --no-interaction
+php bin/console cache:clear
+php bin/console lint:container
+```
+
+Serve only `public/` over HTTPS. On Apache with PHP-FPM use `DirectoryIndex index.php`, `Options -Indexes` and `FallbackResource /index.php` inside the public directory. Disable script execution in uploads. For nginx, adapt the socket and root in this server block fragment.
+
+```nginx
+root /srv/battle/current/public;
+index index.php;
+client_max_body_size 12m;
+location / { try_files $uri /index.php$is_args$args; }
+location = /index.php {
+    include fastcgi_params;
+    fastcgi_param SCRIPT_FILENAME $realpath_root/index.php;
+    fastcgi_pass unix:/run/php/php8.5-fpm.sock;
+}
+location ~ \.php$ { return 404; }
+```
+
+Ensure the proxy passes HTTPS information correctly, keep HTML uncached and cache hashed `/build/assets/` files. Back up SQL, uploaded files, the application secret and PSN state together. Use Doctrine migrations for schema changes. The ORM manages `game` and the remaining DBAL tables are maintained by explicit migrations.
+
+## Operation
+
+- `php bin/console battle:sync steam` refreshes the Steam snapshot incrementally. Run every five minutes. Each run resumes pending work, respects rate limits and uses the existing fingerprints. Old or changed games can still require API calls.
+- `php bin/console battle:thumbnails` checks unverified Steam headers. Schedule nightly and use `--all` for rechecks. A 404 or 410 marks a missing cover. Temporary failures stay unconfirmed. The missing filter refers to Steam, even after uploading a replacement.
+- `php bin/console battle:sync playstation` invokes the Node importer then updates SQL. Copy `.env.console.example` to `.env.console`, chmod 600, and configure the two account IDs or online IDs and initial NPSSO. Preserve `var/import/psn-tokens.json` with mode 0600. The sample systemd units under `deploy/` need the correct account, path and Node 24 on PATH. Use `--offline` to load a manually supplied `var/import/console-achievements.json`. See `examples/`.
+- Only one sync or legacy import runs at a time on the same host. Stagger timers. A failed PSN fetch keeps the last successful SQL import. A stale warning appears after 24 hours.
+- In `/admin/` the Steam and score fields override environment defaults. Leave the key blank to retain it. Portraits and covers are re-encoded as WebP. Run Steam sync through completion after changing exclusions. Filter games by name, ignored state or missing cover. `GET /api/admin/games` uses API Platform pagination and filters. `GET /api/battle` returns the public dashboard DTO.
+- Keep infrastructure secrets, admin hash, Mercure publisher credentials, VAPID private key and PSN tokens out of the admin UI.
+
+Example crontab for the sync user, with the appropriate path and CLI version.
+
+```cron
+*/5 * * * * cd /srv/battle/current && /usr/bin/php bin/console battle:sync steam
+17 2 * * * cd /srv/battle/current && /usr/bin/php bin/console battle:thumbnails
+```
+
+## Notifications
+
+The dashboard remains usable with both transports disabled. The initial Steam record per player and game, first console import and legacy migration are silent. Subsequent new dated unlocks are deduplicated by platform, player, game and achievement ID. Notifications are best effort. Delivery failures are logged and do not roll back a completed unlock.
+
+1. For in-page toasts run a Mercure hub with anonymous subscribers on the public topic `urn:battle:achievements`. Allow the dashboard origin, turn off proxy buffering for SSE and expose the hub over HTTPS. Set `MERCURE_URL` to the server endpoint and `MERCURE_PUBLIC_URL` to the browser endpoint, both including `/.well-known/mercure`. Set `MERCURE_JWT` to a signed publisher JWT with the claim `{"mercure":{"publish":["urn:battle:achievements"]}}`. Rotate the token before expiry. Only the public URL reaches the browser.
+2. For background Web Push generate a key pair once on the server and keep the private key confidential.
+
+```bash
+php -r 'require "vendor/autoload.php"; print_r(Minishlink\WebPush\VAPID::createVapidKeys());'
+```
+
+Set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT=mailto:admin@example.org` using a real contact address. Open `/notifications` over HTTPS on each device and opt in. On iOS add the site to the Home Screen first. Return to this page to unsubscribe. Test with one newly earned achievement and a sync. Verify the player, achievement and game in the toast and on a subscribed device. Expired subscriptions are removed on delivery.
+
+## Tests
+
+```bash
+composer install
+composer validate --strict
+composer phpcs
+composer analyse -- --memory-limit=512M
+composer test
+php tests/PlaytimeHistorySmokeTest.php
+php tests/ConsoleAchievementServiceSmokeTest.php
+npm test --prefix tools/console-importer
+npm run build
+```
+
+GitHub Actions runs on pull requests and pushes to main. Chromium integration tests change settings and upload a cover. Run them in a disposable checkout with a separate database as shown in `.github/workflows/quality.yml`. Never import test fixtures into production.
 
 ## Competition start date
 
-The default is the creation date of Florian's Steam account:
+The default is all time. To use the creation date of Florian's Steam account, set the following in `config/config.php`.
 
 ```php
 'achievement_start' => [
@@ -80,7 +142,7 @@ The default is the creation date of Florian's Steam account:
 ],
 ```
 
-To count everything:
+The all-time configuration uses these values.
 
 ```php
 'achievement_start' => [
@@ -90,7 +152,7 @@ To count everything:
 ],
 ```
 
-To use a fixed date:
+For a fixed date, use the following configuration.
 
 ```php
 'achievement_start' => [
@@ -102,172 +164,16 @@ To use a fixed date:
 
 With a start date enabled, the main score counts only achievements whose Steam unlock timestamp is on or after that date. Lifetime totals after exclusions remain visible lower on the page.
 
-## Excluding games
-
-Edit `config/config.php`:
-
-```php
-'excluded_app_ids' => [
-    1454400 => 'Cookie Clicker',
-    123456 => 'Another game',
-],
-```
-
-Then refresh:
-
-```bash
-ddev exec php bin/refresh.php
-```
-
-Excluded games are removed from battle/lifetime achievement totals, perfect-game counts, playtime, recent games, shared-game comparisons and rarity rankings.
-
-## Fighter portraits
-
-Portraits are also controlled from `config/config.php`:
-
-```php
-'fighter_image' => '/assets/fighters/peter.webp',
-```
-
-The default assets live in `public/assets/fighters/`.
-
 ## Shared games
 
-By default the shared-games section:
+The shared-games section uses these defaults.
 
-- only includes games both players have actually played;
-- hides a game when either player has already reached 100%;
-- sorts by the most recent `last played` value from either player;
+- only includes games both players have actually played.
+- hides a game when either player has already reached 100%.
+- sorts by the most recent `last played` value from either player.
 - is limited to 16 rows.
 
 These settings are editable in `config/config.php`.
-
-## Steam sync settings
-
-`.env` contains conservative defaults:
-
-```dotenv
-STEAM_CONCURRENCY=2
-STEAM_BATCH_DELAY_MS=350
-STEAM_RETRY_COUNT=5
-RARITY_CACHE_MAX_AGE_SECONDS=604800
-```
-
-The first refresh can therefore take noticeably longer than subsequent refreshes. That is intentional to avoid Steam rate limits.
-
-## Refreshing data
-
-Run manually:
-
-```bash
-ddev exec php bin/refresh.php
-```
-
-The CLI output prints both the battle score and the lifetime count after exclusions, together with cache/refresh statistics.
-
-For production, run the same command from cron every 15-30 minutes. The website only serves the last successfully completed snapshot.
-
-Example:
-
-```cron
-*/20 * * * * /usr/bin/php /var/www/achievement-battle/bin/refresh.php >/dev/null 2>&1
-```
-
-## Development checks
-
-Install dev tools:
-
-```bash
-ddev composer install
-```
-
-Then:
-
-```bash
-ddev composer analyse
-ddev composer phpcs
-```
-
-## Steam and PlayStation trophies
-
-The dashboard shows **Steam + PlayStation** achievements by default. The top-right transparent pill uses white Steam and PlayStation icons and opens a blue dropdown with **All platforms**, **Steam** and **PlayStation**. Achievements unlocked on both platforms count twice. PSN trophies count once regardless of grade. The monthly score, monthly history, recent games and rarity rankings all follow the selection. **Steam** shows only PC achievements, while **PlayStation** shows only PSN trophies.
-
-The Xbox integration has been removed. Older `var/import/console-achievements.json` files may still contain `xbox` entries: PHP ignores them and the next **successful** PSN import drops them. **Do not delete or regenerate your production import file.** The same Node script path, output path and systemd service/timer names remain supported.
-
-### PlayStation authentication
-
-The importer uses the unofficial [psn-api](https://github.com/achievements-app/psn-api) integration, which can require an NPSSO cookie from your own PlayStation account. Only import profiles with permission. Treat `PSN_NPSSO` and the refresh token as passwords. Never place either in `public/`, Git, an issue or a chat.
-
-From the project directory:
-
-```bash
-npm install --prefix tools/console-importer
-mkdir -p var/import
-```
-
-Configure `PSN_PETER_ONLINE_ID` / `PSN_FLORIAN_ONLINE_ID`, or `PSN_PETER_ACCOUNT_ID` / `PSN_FLORIAN_ACCOUNT_ID` (numeric IDs or `me` for the authenticated account). Set `PSN_NPSSO` for the initial authentication. A successful import saves a refresh token at `var/import/psn-tokens.json` with mode 0600.
-
-For new installations, store PlayStation credentials in a private `.env.console` (see `.env.console.example`), and keep Steam settings in `.env`. For production installations that have **not yet migrated**, PlayStation settings in the existing `.env` still work. You can move them later. The optional `.env.console` overrides matching values from `.env`.
-
-Run manually, compatible with both configurations (Node.js >= 20.6):
-
-```bash
-if [ -f .env.console ]; then
-    node --env-file=.env --env-file=.env.console tools/console-importer/sync.mjs
-else
-    node --env-file=.env tools/console-importer/sync.mjs
-fi
-```
-
-The importer fetches and caches trophy details, then atomically writes `var/import/console-achievements.json`. A failed authentication/import leaves the previous successful file untouched. It records `_sync.playstation.peter` and `_sync.playstation.florian` as UTC ISO timestamps for successfully imported accounts.
-
-### Sync status in the dropdown
-
-When **any imported PSN account** has not successfully refreshed for more than 24 hours, a small warning icon appears beside **PlayStation**. Hovering over it (or focusing the menu option) shows a tooltip explaining that synchronisation might have stopped, possibly due to an expired PSN token. This is a freshness warning, **not proof** that the token expired. Missing PSN accounts are identified separately in the menu.
-
-For older production imports **without** `_sync` metadata, the API uses the import file's modification time as a fallback. Once the updated importer completes successfully, exact per-player success times become available. An absent import continues to show Steam results and does not fabricate a PlayStation score.
-
-### File permissions on Ubuntu
-
-The Node importer and PHP worker typically run as different Unix users. The PlayStation credentials and refresh token must remain private to the importer, while the aggregated trophy JSON must be group-readable by PHP. Example for importer user `peter` and PHP user `www-data` (verify the actual worker user):
-
-```bash
-cd /home/peter/domains/achievement
-sudo chgrp www-data var/import
-chmod 2750 var/import
-sudo chgrp www-data var/import/console-achievements.json
-chmod 640 var/import/console-achievements.json
-```
-
-New imports use mode 0640, refresh tokens remain 0600. Setgid on the directory preserves the group across atomic replacements. If an old `.env` is unreadable by PHP, migrate PSN secrets into owner-only `.env.console` first, then make the Steam-only `.env` group-readable (`sudo chgrp www-data .env && chmod 640 .env`). Do not grant the PHP user access to `.env.console` or `psn-tokens.json`.
-
-### Scheduled import on Ubuntu
-
-The existing `deploy/achievement-console-import.service` and timer names are preserved. The updated unit reads `.env` and optionally `.env.console`, so an older deployment requires no new environment file. Adjust the username/path/Node executable to your server.
-
-```bash
-sudo cp deploy/achievement-console-import.service /etc/systemd/system/
-sudo cp deploy/achievement-console-import.timer /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now achievement-console-import.timer
-sudo systemctl start achievement-console-import.service
-sudo journalctl -u achievement-console-import.service -n 80 --no-pager
-```
-
-The timer runs twice daily. The existing Steam refresh does not change. The web API reads the import on each request; no additional PHP refresh is required.
-
-### Validation
-
-```bash
-node --test tools/console-importer/sync.test.mjs
-php tests/ConsoleAchievementServiceSmokeTest.php
-composer analyse
-composer phpcs
-```
-
-Manual imports still use the schema from `examples/console-achievements.example.json`. Games have an ID, name, optional HTTPS artwork, total and earned trophy records. A timezone-aware `unlocked_at` supports monthly totals; optional `rarity_percentage` supports rarity display. A trophy without an unlock timestamp can count toward all-time totals, but not a specific month.
-
-The two white platform logos are from [Simple Icons](https://simpleicons.org/) (CC0); the icons are stored locally under `public/assets/platforms/`.
 
 ### Achievement score and lifetime history
 
@@ -280,8 +186,6 @@ For a game with **N** achievements and a global unlock percentage **p** (0–100
 A missing percentage gives a rarity multiplier of 1. Completing the game adds 25% to its eligible points. Fractions are retained until the combined player score is displayed. The score follows the battle start and exclusions. With equal rarity and a 100% global unlock rate, completing an 18-achievement game earns 225 points and a 300-achievement game earns about 119. Game size is a proxy for farming, so large legitimate achievement lists receive the same adjustment.
 
 The gold counter shows all known lifetime unlocks at or below 10% global rarity, including those outside the displayed top ten. This week counts dated unlocks from Monday 00:00 up to the following Monday 00:00 in Europe/Amsterdam, starting at zero. Past year (default) and All time show the cumulative battle score using UTC days, including earlier and undated eligible achievements in the opening balance. The platform selector applies to all three features. Steam uses the latest locally cached global percentages. PlayStation uses the trophy import. Neither requires additional API requests. Hidden status is absent from the Steam unlock cache and carries no bonus.
-
-Copy the score settings from `.env.example` into `.env` to tune the battle. The examples above use the defaults. Changes apply to the next page load using the local caches. The next scheduled refresh stores the recalculated Steam score.
 
 | Setting | Default | Effect |
 |---|---:|---|

@@ -57,6 +57,9 @@ final readonly class ImportCommand
                 if (!$data || ($key === 'battle-snapshot' && !is_array($data['players'] ?? null))) {
                     throw new RuntimeException('Invalid legacy data in ' . $file);
                 }
+                if ($key === 'battle-snapshot' && is_array($data['excluded_games'] ?? null)) {
+                    $this->importExclusions($data['excluded_games']);
+                }
                 $this->cache->write($key, $data, $time);
                 ++$count;
             }
@@ -67,5 +70,22 @@ final readonly class ImportCommand
         $io->success(sprintf('Imported %d new records. Existing records were retained.', $count));
 
         return 0;
+    }
+
+    /** @param array<array-key,mixed> $games */
+    private function importExclusions(array $games): void
+    {
+        $this->db->executeStatement('UPDATE game SET ignored = 0');
+        foreach ($games as $game) {
+            if (!is_array($game) || !is_int($game['app_id'] ?? null) || !is_string($game['name'] ?? null)) {
+                throw new RuntimeException('Invalid exclusion in snapshot.');
+            }
+            $id = $game['app_id'];
+            if ($this->db->fetchOne('SELECT id FROM game WHERE id = ?', [$id]) === false) {
+                $this->db->insert('game', ['id' => $id, 'name' => $game['name'], 'ignored' => 1]);
+            } else {
+                $this->db->update('game', ['ignored' => 1], ['id' => $id]);
+            }
+        }
     }
 }

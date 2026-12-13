@@ -13,6 +13,8 @@ use AchievementBattle\Notification\UnlockLedger;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 final class BattleTest extends TestCase
@@ -47,6 +49,29 @@ final class BattleTest extends TestCase
         self::assertSame([], iterator_to_array($this->store->unlockTimes('florian')));
         $this->db->update('game', ['ignored' => 1], ['id' => 10]);
         self::assertSame([], iterator_to_array($this->store->unlockTimes('peter')));
+    }
+
+    public function testMercureOnlyReceivesNewUnlocks(): void
+    {
+        $response = new MockResponse('ok');
+        $client = new MockHttpClient($response);
+        $publisher = new Publisher($this->db, 'https://hub.example.org', 'test.token.signature', '', '', '', $client);
+        $cache = new CacheRepository($this->db, new UnlockLedger($this->db, $publisher));
+        $cache->write('steam-game-names', ['names' => [10 => 'Test game']]);
+        $old = ['api_name' => 'a', 'name' => 'First', 'achieved' => true, 'unlock_time' => 100];
+        $new = ['api_name' => 'b', 'name' => 'Second'] + $old;
+        $key = 'achievements-peter-10';
+        $cache->write($key, ['data' => ['achievements' => [$old]]], 200);
+        self::assertSame(0, $client->getRequestsCount());
+        $cache->write($key, ['data' => ['achievements' => [$old, $new]]]);
+        $cache->write($key, ['data' => ['achievements' => [$old, $new]]]);
+        self::assertSame(1, $client->getRequestsCount());
+        parse_str($response->getRequestOptions()['body'], $body);
+        self::assertSame('urn:battle:achievements', $body['topic']);
+        self::assertSame(
+            ['player' => 'Peter', 'achievement' => 'Second', 'game' => 'Test game'],
+            json_decode($body['data'], true, 512, JSON_THROW_ON_ERROR),
+        );
     }
 
     public function testSettingsProtectSteamKey(): void

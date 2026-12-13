@@ -7,9 +7,8 @@ export default defineConfig({
         launchOptions: { executablePath: process.env.CHROMIUM_PATH },
     },
     webServer: {
-        command: 'php -S 127.0.0.1:8091 -t public',
+        command: 'php -d variables_order=EGPCS -S 127.0.0.1:8091 -t public',
         url: 'http://127.0.0.1:8091',
-        stderr: 'ignore',
-        env: { ADMIN_PASSWORD_HASH: process.env.TEST_PASSWORD_HASH || '' },
+        stderr: 'pipe',
     },
 })
