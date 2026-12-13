@@ -5,12 +5,13 @@ declare(strict_types=1);
 use AchievementBattle\CacheRepository;
 use AchievementBattle\PlaytimeHistory;
 
-require_once __DIR__ . '/../src/JsonRecord.php';
-require_once __DIR__ . '/../src/CacheRepository.php';
-require_once __DIR__ . '/../src/PlaytimeHistory.php';
+require dirname(__DIR__) . '/vendor/autoload.php';
 
-$directory = sys_get_temp_dir() . '/achievement-playtime-' . bin2hex(random_bytes(8));
-$history = new PlaytimeHistory(new CacheRepository($directory));
+$db = Doctrine\DBAL\DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+$db->executeStatement('CREATE TABLE battle_record (record_id TEXT PRIMARY KEY, payload TEXT, modified INTEGER)');
+$publisher = new AchievementBattle\Notification\Publisher($db, '', '', '', '', '');
+$ledger = new AchievementBattle\Notification\UnlockLedger($db, $publisher);
+$history = new PlaytimeHistory(new CacheRepository($db, $ledger));
 
 function snapshot(int $timestamp, int $minutes, int $achievements): array
 {
@@ -32,18 +33,10 @@ function check(mixed $expected, array $result): void
     }
 }
 
-try {
-    $start = 1800000000;
-    check(null, $history->enrich(snapshot($start, 600, 20)));
-    check(null, $history->enrich(snapshot($start + 86400, 660, 22)));
-    check(2.5, $history->enrich(snapshot($start + 604800, 720, 25)));
-    check(null, $history->enrich(snapshot($start + 691200, 660, 22)));
-} finally {
-    foreach (glob($directory . '/*.json') ?: [] as $file) {
-        unlink($file);
-    }
-
-    rmdir($directory);
-}
+$start = 1800000000;
+check(null, $history->enrich(snapshot($start, 600, 20)));
+check(null, $history->enrich(snapshot($start + 86400, 660, 22)));
+check(2.5, $history->enrich(snapshot($start + 604800, 720, 25)));
+check(null, $history->enrich(snapshot($start + 691200, 660, 22)));
 
 echo "Playtime history smoke test passed.\n";

@@ -112,7 +112,7 @@ final class HistoricalAchievementService
             && ($competition['source_player'] ?? null) === $playerKey;
         $excluded = $this->config->excludedAppIds();
 
-        foreach ($this->cachedAchievementAppIds($playerKey) as $appId) {
+        foreach ($this->cache->appIds($playerKey) as $appId) {
             if (isset($excluded[$appId])) {
                 continue;
             }
@@ -209,47 +209,5 @@ final class HistoricalAchievementService
             'week_days' => $weekDays,
             'cache_files' => $cacheFiles,
         ];
-    }
-
-    /** @return list<int> */
-    private function cachedAchievementAppIds(string $playerKey): array
-    {
-        $safePlayerKey = preg_replace('/[^a-zA-Z0-9._-]/', '_', $playerKey);
-
-        if (!is_string($safePlayerKey) || $safePlayerKey === '') {
-            return [];
-        }
-
-        $pattern = sprintf(
-            '%s/var/cache/achievements-%s-*.json',
-            rtrim($this->config->rootDirectory(), '/'),
-            $safePlayerKey,
-        );
-        $files = glob($pattern, GLOB_NOSORT);
-
-        if ($files === false) {
-            return [];
-        }
-
-        $appIds = [];
-        $regex = sprintf('/^achievements-%s-(\d+)\.json$/', preg_quote($safePlayerKey, '/'));
-
-        foreach ($files as $file) {
-            $matches = [];
-
-            if (preg_match($regex, basename($file), $matches) !== 1) {
-                continue;
-            }
-
-            $appId = filter_var($matches[1] ?? null, FILTER_VALIDATE_INT);
-
-            if (is_int($appId)) {
-                $appIds[] = $appId;
-            }
-        }
-
-        sort($appIds, SORT_NUMERIC);
-
-        return array_values(array_unique($appIds));
     }
 }

@@ -1,24 +1,49 @@
 {
-  "name": "webstylecenter/achievement-battle",
-  "description": "One-page Steam achievement battle dashboard.",
-  "type": "project",
-  "license": "proprietary",
-  "require": {
-    "php": "^8.4",
-    "ext-curl": "*",
-    "ext-json": "*"
-  },
-  "require-dev": {
-    "phpstan/phpstan": "^2.1",
-    "squizlabs/php_codesniffer": "^3.13"
-  },
-  "autoload": {
-    "psr-4": {
-      "AchievementBattle\\": "src/"
+    "name": "webstylecenter/achievement-battle",
+    "description": "One-page Steam achievement battle dashboard.",
+    "type": "project",
+    "license": "proprietary",
+    "require": {
+        "php": "^8.4",
+        "ext-curl": "*",
+        "ext-json": "*",
+        "symfony/console": "8.2.*",
+        "symfony/dotenv": "8.2.*",
+        "symfony/framework-bundle": "8.2.*",
+        "symfony/yaml": "8.2.*",
+        "symfony/serializer": "8.2.*",
+        "symfony/validator": "8.2.*",
+        "symfony/property-access": "8.2.*",
+        "symfony/property-info": "8.2.*",
+        "symfony/security-bundle": "8.2.*",
+        "symfony/rate-limiter": "8.2.*",
+        "symfony/security-csrf": "8.2.*",
+        "symfony/http-client": "8.2.*",
+        "symfony/process": "8.2.*",
+        "symfony/lock": "8.2.*",
+        "api-platform/core": "^4.2",
+        "doctrine/doctrine-bundle": "^3",
+        "doctrine/doctrine-migrations-bundle": "^4",
+        "doctrine/orm": "^3.6",
+        "ext-gd": "*",
+        "ext-sodium": "*",
+        "minishlink/web-push": "^10",
+        "symfony/mercure": "^0.7",
+        "symfony/expression-language": "8.2.*"
+    },
+    "require-dev": {
+        "phpstan/phpstan": "^2.1",
+        "squizlabs/php_codesniffer": "^4",
+        "phpunit/phpunit": "^13"
+    },
+    "autoload": {
+        "psr-4": {
+            "AchievementBattle\\": "src/"
+        }
+    },
+    "scripts": {
+        "analyse": "phpstan analyse",
+        "phpcs": "phpcs",
+        "test": "phpunit tests\/Unit"
     }
-  },
-  "scripts": {
-    "analyse": "phpstan analyse",
-    "phpcs": "phpcs"
-  }
 }

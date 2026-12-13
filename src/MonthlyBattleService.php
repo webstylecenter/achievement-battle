@@ -6,7 +6,6 @@ namespace AchievementBattle;
 
 use DateTimeImmutable;
 use DateTimeZone;
-use JsonException;
 use RuntimeException;
 
 final class MonthlyBattleService
@@ -15,12 +14,10 @@ final class MonthlyBattleService
     private const CACHE_KEY = 'monthly-battle-summary';
 
     private readonly DateTimeZone $timezone;
-    private readonly CacheRepository $cache;
 
-    public function __construct(private readonly AppConfig $config)
+    public function __construct(private readonly AppConfig $config, private readonly CacheRepository $cache)
     {
         $this->timezone = new DateTimeZone(self::TIMEZONE);
-        $this->cache = new CacheRepository($config->rootDirectory() . '/var/cache');
     }
 
     /**
@@ -155,31 +152,9 @@ final class MonthlyBattleService
 
     private function sourceSignature(int $monthStartTimestamp, ?int $createdAt): string
     {
-        $files = glob($this->config->rootDirectory() . '/var/cache/achievements-*.json', GLOB_NOSORT);
-        $parts = [
-            (string) $monthStartTimestamp,
-            (string) ($createdAt ?? 0),
-            implode(',', array_keys($this->config->excludedAppIds())),
-        ];
-
-        if ($files === false) {
-            return hash('sha256', implode('|', $parts));
-        }
-
-        sort($files, SORT_STRING);
-
-        foreach ($files as $file) {
-            $modifiedAt = filemtime($file);
-            $size = filesize($file);
-            $parts[] = sprintf(
-                '%s:%d:%d',
-                basename($file),
-                $modifiedAt === false ? 0 : $modifiedAt,
-                $size === false ? 0 : $size,
-            );
-        }
-
-        return hash('sha256', implode('|', $parts));
+        return hash('sha256', serialize([
+            $monthStartTimestamp, $createdAt, $this->config->excludedAppIds(), $this->cache->signature(),
+        ]));
     }
 
     /**
@@ -188,62 +163,18 @@ final class MonthlyBattleService
     private function countAchievements(string $playerKey, int $monthStart, int $monthEnd): array
     {
         $counts = ['monthly' => 0, 'buckets' => [], 'earliest_unlock' => null];
-        $safePlayerKey = preg_replace('/[^a-zA-Z0-9._-]/', '_', $playerKey);
-
-        if (!is_string($safePlayerKey) || $safePlayerKey === '') {
-            return $counts;
-        }
-
-        $pattern = sprintf(
-            '%s/var/cache/achievements-%s-*.json',
-            rtrim($this->config->rootDirectory(), '/'),
-            $safePlayerKey,
-        );
-        $files = glob($pattern, GLOB_NOSORT);
-
-        if ($files === false) {
-            return $counts;
-        }
-
-        $excluded = $this->config->excludedAppIds();
-        $now = time();
-
-        foreach ($files as $file) {
-            $appId = $this->appIdFromCacheFile($file, $safePlayerKey);
-
-            if ($appId === null || isset($excluded[$appId])) {
-                continue;
+        foreach ($this->cache->unlockTimes($playerKey) as $unlockTime) {
+            if ($counts['earliest_unlock'] === null || $unlockTime < $counts['earliest_unlock']) {
+                $counts['earliest_unlock'] = $unlockTime;
             }
 
-            $cache = $this->readCacheFile($file);
-            $data = is_array($cache['data'] ?? null) ? $cache['data'] : null;
-            $achievements = is_array($data) && is_array($data['achievements'] ?? null)
-                ? $data['achievements']
-                : [];
-
-            foreach ($achievements as $achievement) {
-                if (!is_array($achievement) || ($achievement['achieved'] ?? false) !== true) {
-                    continue;
-                }
-
-                $unlockTime = $achievement['unlock_time'] ?? null;
-
-                if (!is_int($unlockTime) || $unlockTime <= 0 || $unlockTime > $now) {
-                    continue;
-                }
-
-                if ($counts['earliest_unlock'] === null || $unlockTime < $counts['earliest_unlock']) {
-                    $counts['earliest_unlock'] = $unlockTime;
-                }
-
-                if ($unlockTime >= $monthStart && $unlockTime < $monthEnd) {
-                    $counts['monthly']++;
-                }
-
-                $date = (new DateTimeImmutable('@' . $unlockTime))->setTimezone($this->timezone);
-                $bucket = $date->modify('first day of this month')->setTime(0, 0, 0)->getTimestamp();
-                $counts['buckets'][$bucket] = ($counts['buckets'][$bucket] ?? 0) + 1;
+            if ($unlockTime >= $monthStart && $unlockTime < $monthEnd) {
+                $counts['monthly']++;
             }
+
+            $date = (new DateTimeImmutable('@' . $unlockTime))->setTimezone($this->timezone);
+            $bucket = $date->modify('first day of this month')->setTime(0, 0, 0)->getTimestamp();
+            $counts['buckets'][$bucket] = ($counts['buckets'][$bucket] ?? 0) + 1;
         }
 
         return $counts;
@@ -298,41 +229,6 @@ final class MonthlyBattleService
         }
 
         return $rows;
-    }
-
-    private function appIdFromCacheFile(string $file, string $safePlayerKey): ?int
-    {
-        $pattern = sprintf(
-            '/^achievements-%s-(\d+)\.json$/',
-            preg_quote($safePlayerKey, '/'),
-        );
-        $matches = [];
-
-        if (preg_match($pattern, basename($file), $matches) !== 1) {
-            return null;
-        }
-
-        $appId = filter_var($matches[1] ?? null, FILTER_VALIDATE_INT);
-
-        return is_int($appId) ? $appId : null;
-    }
-
-    /** @return array<string, mixed> */
-    private function readCacheFile(string $file): array
-    {
-        $contents = file_get_contents($file);
-
-        if (!is_string($contents)) {
-            return [];
-        }
-
-        try {
-            $decoded = json_decode($contents, true, 512, JSON_THROW_ON_ERROR);
-        } catch (JsonException) {
-            return [];
-        }
-
-        return JsonRecord::from($decoded) ?? [];
     }
 
     /**

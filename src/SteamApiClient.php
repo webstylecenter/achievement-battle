@@ -18,9 +18,6 @@ final class SteamApiClient
         private readonly int $batchDelayMilliseconds,
         private readonly int $retryCount,
     ) {
-        if ($apiKey === '') {
-            throw new RuntimeException('STEAM_API_KEY is missing. Copy .env.example to .env and configure it.');
-        }
     }
 
     public function resolveVanityUrl(string $vanityUrl): string
@@ -153,6 +150,9 @@ final class SteamApiClient
     /** @param array<string, scalar> $parameters */
     private function url(string $interface, string $method, string $version, array $parameters): string
     {
+        if ($this->apiKey === '') {
+            throw new RuntimeException('STEAM_API_KEY is missing. Copy .env.example to .env and configure it.');
+        }
         $parameters['key'] = $this->apiKey;
         $parameters['format'] = 'json';
 

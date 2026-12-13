@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+## Description: Run Symfony console
+## Usage: battle [command]
+cd /var/www/html || exit 1
+exec php bin/console "$@"

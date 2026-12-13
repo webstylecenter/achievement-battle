@@ -21,7 +21,7 @@ return [
     ],
 
     // Games listed here are completely ignored by the battle and comparison statistics.
-    // Add/remove Steam AppIDs with nano; no web editor is needed.
+    // Defaults for standalone use. The application reads exclusions from the game table.
     'excluded_app_ids' => [
         1454400 => 'Cookie Clicker',
     ],

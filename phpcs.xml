@@ -3,6 +3,6 @@
     <description>PSR-12 coding standard for Achievement Battle.</description>
     <rule ref="PSR12"/>
     <file>src</file>
-    <file>public/api.php</file>
-    <file>bin/refresh.php</file>
+    <file>public/index.php</file>
+    <file>migrations</file>
 </ruleset>

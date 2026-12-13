@@ -1,0 +1,10 @@
+controllers:
+    resource: ../src/Controller/
+    type: attribute
+api:
+    resource: .
+    type: api_platform
+    prefix: /api
+logout:
+    path: /admin/logout
+    methods: [POST]

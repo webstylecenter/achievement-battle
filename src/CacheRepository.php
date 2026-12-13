@@ -4,70 +4,97 @@ declare(strict_types=1);
 
 namespace AchievementBattle;
 
-use JsonException;
-use RuntimeException;
+use AchievementBattle\Notification\UnlockLedger;
+use Doctrine\DBAL\Connection;
 
-final class CacheRepository
+final readonly class CacheRepository
 {
-    public function __construct(private readonly string $cacheDirectory)
+    public function __construct(private Connection $db, private UnlockLedger $ledger)
     {
-        if (!is_dir($cacheDirectory) && !mkdir($cacheDirectory, 0775, true) && !is_dir($cacheDirectory)) {
-            throw new RuntimeException(sprintf('Unable to create cache directory "%s".', $cacheDirectory));
-        }
     }
 
     /** @return array<string, mixed>|null */
     public function read(string $key, ?int $maxAgeSeconds = null): ?array
     {
-        $path = $this->path($key);
-
-        if (!is_file($path)) {
+        $row = $this->db->fetchAssociative('SELECT * FROM battle_record WHERE record_id = ?', [$key]);
+        if (!$row || !is_numeric($row['modified']) || !is_string($row['payload'])) {
+            return null;
+        }
+        if (($maxAgeSeconds !== null && time() - (int) $row['modified'] > $maxAgeSeconds)) {
             return null;
         }
 
-        if ($maxAgeSeconds !== null) {
-            $modifiedAt = filemtime($path);
-
-            if ($modifiedAt === false || time() - $modifiedAt > $maxAgeSeconds) {
-                return null;
-            }
-        }
-
-        $contents = file_get_contents($path);
-
-        if ($contents === false) {
-            return null;
-        }
-
-        try {
-            $decoded = json_decode($contents, true, 512, JSON_THROW_ON_ERROR);
-        } catch (JsonException) {
-            return null;
-        }
-
-        return JsonRecord::from($decoded);
+        return JsonRecord::from(json_decode($row['payload'], true, 512, JSON_THROW_ON_ERROR));
     }
 
     /** @param array<string, mixed> $data */
-    public function write(string $key, array $data): void
+    public function write(string $key, array $data, ?int $modified = null): void
     {
-        try {
-            $json = json_encode($data, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
-        } catch (JsonException $exception) {
-            throw new RuntimeException('Unable to encode cache data.', 0, $exception);
+        $row = ['payload' => json_encode($data, JSON_THROW_ON_ERROR), 'modified' => $modified ?? time()];
+        $id = ['record_id' => $key];
+        $exists = $this->modifiedAt($key) !== null;
+        $this->ledger->record($key, $data, $exists && $modified === null);
+        if (!$exists) {
+            $this->db->insert('battle_record', $id + $row);
+        } else {
+            $this->db->update('battle_record', $row, $id);
         }
 
-        $path = $this->path($key);
-        $temporaryPath = $path . '.tmp';
-
-        if (file_put_contents($temporaryPath, $json, LOCK_EX) === false) {
-            throw new RuntimeException(sprintf('Unable to write cache file "%s".', $temporaryPath));
+        if ($key === 'steam-game-names' && is_array($data['names'] ?? null)) {
+            $known = $this->db->fetchAllKeyValue('SELECT id, name FROM game');
+            foreach ($data['names'] as $appId => $name) {
+                if (!is_int($appId) || !is_string($name)) {
+                    continue;
+                }
+                if (!isset($known[$appId])) {
+                    $this->db->insert('game', ['id' => $appId, 'name' => $name]);
+                } elseif ($known[$appId] !== $name) {
+                    $this->db->update('game', ['name' => $name], ['id' => $appId]);
+                }
+            }
         }
+    }
 
-        if (!rename($temporaryPath, $path)) {
-            @unlink($temporaryPath);
-            throw new RuntimeException(sprintf('Unable to replace cache file "%s".', $path));
+    /** @return list<int> */
+    public function appIds(string $player): array
+    {
+        $prefix = 'achievements-' . $player . '-';
+        $ids = [];
+        foreach (
+            $this->db->fetchFirstColumn('SELECT record_id FROM battle_record WHERE record_id LIKE ?', [
+            $prefix . '%',
+            ]) as $key
+        ) {
+            if (!is_string($key)) {
+                continue;
+            }
+            $suffix = substr($key, strlen($prefix));
+            if (ctype_digit($suffix)) {
+                $ids[] = (int) $suffix;
+            }
         }
+        sort($ids, SORT_NUMERIC);
+
+        return $ids;
+    }
+
+    /** @return iterable<int> */
+    public function unlockTimes(string $player): iterable
+    {
+        $sql = "SELECT earned FROM battle_unlock u WHERE player = ? AND platform = 'steam' AND earned <= ?
+            AND NOT EXISTS (SELECT 1 FROM game g WHERE g.id = u.game_id AND g.ignored = 1)";
+        foreach ($this->db->iterateColumn($sql, [$player, time()]) as $earned) {
+            if (is_numeric($earned)) {
+                yield (int) $earned;
+            }
+        }
+    }
+
+    public function signature(): string
+    {
+        return hash('sha256', serialize($this->db->fetchAllKeyValue(
+            "SELECT record_id, modified FROM battle_record WHERE record_id LIKE 'achievements-%' ORDER BY record_id"
+        )));
     }
 
     /** @return array<string, float> */
@@ -103,28 +130,13 @@ final class CacheRepository
 
     public function modifiedAt(string $key): ?int
     {
-        $modifiedAt = filemtime($this->path($key));
+        $time = $this->db->fetchOne('SELECT modified FROM battle_record WHERE record_id = ?', [$key]);
 
-        return $modifiedAt === false ? null : $modifiedAt;
+        return is_numeric($time) ? (int) $time : null;
     }
 
     public function delete(string $key): void
     {
-        $path = $this->path($key);
-
-        if (is_file($path) && !unlink($path)) {
-            throw new RuntimeException(sprintf('Unable to delete cache file "%s".', $path));
-        }
-    }
-
-    private function path(string $key): string
-    {
-        $safeKey = preg_replace('/[^a-zA-Z0-9._-]/', '_', $key);
-
-        if ($safeKey === null || $safeKey === '') {
-            throw new RuntimeException('Invalid cache key.');
-        }
-
-        return rtrim($this->cacheDirectory, '/') . '/' . $safeKey . '.json';
+        $this->db->delete('battle_record', ['record_id' => $key]);
     }
 }

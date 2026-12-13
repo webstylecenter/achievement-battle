@@ -1,0 +1,161 @@
+<script setup>
+import { ref, computed, watch, onMounted } from 'vue'
+import { numberFormatter, dayFormatter, dateFormatter, reducedMotion } from '../battle'
+import PlatformSwitch from './PlatformSwitch.vue'
+import Fighter from './Fighter.vue'
+import MonthlyBattle from './MonthlyBattle.vue'
+const props = defineProps(['data', 'players', 'error', 'history'])
+const platform = defineModel()
+const progress = ref(0)
+const impact = ref(false)
+const confetti = ref(null)
+const competitionNote = computed(() => {
+    const competition = props.data?.competition
+    if (!competition?.starts_at) return 'Battle score counts all unlocked achievements.'
+    const startDate = dayFormatter.format(new Date(competition.starts_at))
+    const source = props.players.find((p) => p.key === competition.source_player)
+    return source
+        ? `Battle score counts achievements unlocked since ${startDate}, when ${source.name}'s Steam account was created.`
+        : `Battle score counts achievements unlocked since ${startDate}.`
+})
+const lead = computed(() => props.players[0].achievement_count - props.players[1].achievement_count)
+const winner = computed(() => props.players[lead.value > 0 ? 0 : 1])
+onMounted(() => {
+    if (!reducedMotion) {
+        setTimeout(() => (impact.value = true), 1050)
+        setTimeout(() => (impact.value = false), 1550)
+    }
+})
+watch(
+    () => props.players,
+    (players, old, cleanup) => {
+        if (!players.length) return
+        const animate = !old.length && !reducedMotion
+        progress.value = 0
+        let frame
+        const timer = setTimeout(
+            () => {
+                const start = performance.now()
+                function tick(now) {
+                    progress.value = Math.min(1, Math.max(0, now - start) / (animate ? 2000 : 50)) ** 3
+                    if (progress.value < 1) frame = requestAnimationFrame(tick)
+                    else if (animate && lead.value && props.data.sync?.initial_complete !== false)
+                        launchConfetti(winner.value.key)
+                }
+                frame = requestAnimationFrame(tick)
+            },
+            animate ? 700 : 0,
+        )
+        cleanup(() => {
+            clearTimeout(timer)
+            cancelAnimationFrame(frame)
+        })
+    },
+)
+function launchConfetti(winnerKey) {
+    const colors =
+        winnerKey === 'peter'
+            ? ['#4bbcff', '#93dcff', '#ffd166', '#ffffff']
+            : ['#ff6b9a', '#ffb0ca', '#ffd166', '#ffffff']
+
+    for (let index = 0; index < 110; index++) {
+        const piece = document.createElement('span')
+        piece.className = 'confetti-piece'
+        piece.style.left = `${Math.random() * 100}%`
+        piece.style.background = colors[index % colors.length]
+        piece.style.setProperty('--delay', `${Math.random() * 0.8}s`)
+        piece.style.setProperty('--duration', `${2.7 + Math.random() * 1.3}s`)
+        piece.style.setProperty('--drift', `${-120 + Math.random() * 240}px`)
+        piece.style.setProperty('--rotation', `${360 + Math.random() * 720}deg`)
+        confetti.value?.appendChild(piece)
+    }
+
+    window.setTimeout(() => {
+        confetti.value?.replaceChildren()
+    }, 5200)
+}
+</script>
+<template>
+    <section :class="{ impact }" class="hero" id="battle-hero" aria-labelledby="battle-title">
+        <PlatformSwitch
+            v-model="platform"
+            :players="data?.players ?? []"
+            :sync="data?.playstation_sync ?? {}"
+        />
+        <div class="versus-portraits" aria-hidden="true">
+            <div class="portrait-panel portrait-panel-left">
+                <img
+                    id="left-portrait"
+                    :src="players[0]?.fighter_image || '/assets/fighters/peter.webp'"
+                    alt=""
+                />
+            </div>
+            <div class="portrait-panel portrait-panel-right">
+                <img
+                    id="right-portrait"
+                    :src="players[1]?.fighter_image || '/assets/fighters/florian.webp'"
+                    alt=""
+                />
+            </div>
+            <div class="impact-burst"></div>
+        </div>
+        <div class="hero-backdrop"></div>
+        <div class="hero-content">
+            <p class="eyebrow">Achievement Battle</p>
+            <h1 id="battle-title">Peter vs Florian</h1>
+            <p class="hero-intro">One scoreboard. Every counted achievement. No mercy.</p>
+            <p class="competition-note" id="competition-note">{{ data ? competitionNote : '' }}</p>
+
+            <div class="battle-grid" id="battle-grid" aria-live="polite">
+                <div v-if="error" class="error-card">
+                    <strong>Battle data is not ready.</strong>
+                    <p>{{ error }}</p>
+                </div>
+                <template v-else-if="!data">
+                    <article class="fighter fighter-loading">
+                        <div class="fighter-skeleton"></div>
+                    </article>
+                    <div class="versus">VS</div>
+                    <article class="fighter fighter-loading">
+                        <div class="fighter-skeleton"></div>
+                    </article>
+                </template>
+                <template v-else v-for="(player, i) in players" :key="player.key">
+                    <div v-if="i === 1" class="versus">VS</div>
+                    <Fighter
+                        :player="player"
+                        :progress="progress"
+                        :platform="platform"
+                        :since="!!data.competition?.starts_at"
+                        :maximum="Math.max(1, ...players.map((p) => p.achievement_count))"
+                    />
+                </template>
+            </div>
+            <MonthlyBattle
+                v-if="data && data.sync?.initial_complete !== false"
+                :players="players"
+                :progress="progress"
+                :history="history"
+                :month="data.monthly_competition"
+            />
+            <div
+                class="winner-banner"
+                id="winner-banner"
+                :hidden="progress < 1 || data?.sync?.initial_complete === false"
+            >
+                <template v-if="players.length">{{
+                    lead
+                        ? `${winner.name} leads by ${numberFormatter.format(Math.abs(lead))} achievements.`
+                        : `Dead heat: both have ${numberFormatter.format(players[0].achievement_count)} counted achievements.`
+                }}</template>
+            </div>
+            <p class="snapshot-time" id="snapshot-time">
+                <template v-if="data?.generated_at"
+                    >Data refreshed: {{ dateFormatter.format(new Date(data.generated_at)) }}</template
+                >
+            </p>
+            <a class="scroll-cue" href="#comparison">Scroll for the damage report <span>↓</span></a>
+        </div>
+        <div class="confetti" id="confetti" ref="confetti" aria-hidden="true"></div>
+    </section>
+</template>

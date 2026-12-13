@@ -1,0 +1,68 @@
+name: Achievement Battle
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: PHP ${{ matrix.php }} · analysis and tests
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5', '8.6']
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: curl, gd, intl, mbstring, pdo_sqlite, sodium, xml
+          coverage: none
+      - run: composer validate --strict
+      - run: composer install --prefer-dist --no-interaction --no-progress
+      - run: composer phpcs
+      - run: composer analyse -- --memory-limit=512M
+      - run: composer test
+      - run: php tests/ConsoleAchievementServiceSmokeTest.php
+      - run: php tests/PlaytimeHistorySmokeTest.php
+      - name: Validate Symfony, database and repeatable import
+        run: |
+          cp .env.example .env
+          export APP_SECRET=$(openssl rand -hex 32)
+          php bin/console lint:container
+          php bin/console doctrine:migrations:migrate -n
+          php bin/console doctrine:schema:validate
+          php bin/console battle:import tests/fixtures | grep 'Imported 4 new'
+          php bin/console battle:import tests/fixtures | grep 'Imported 0 new'
+  frontend:
+    name: Vue, SCSS, PlayStation and Chromium
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: '8.5'
+          extensions: curl, gd, intl, mbstring, pdo_sqlite, sodium, xml
+          coverage: none
+      - run: composer install --prefer-dist --no-interaction --no-progress --no-dev
+      - run: npm ci
+      - run: npm run build
+      - run: npm ci --prefix tools/console-importer
+      - run: npm test --prefix tools/console-importer
+      - run: npx playwright install --with-deps chromium --only-shell
+      - name: Test dashboard and authenticated administration
+        run: |
+          cp .env.example .env
+          export APP_SECRET=$(openssl rand -hex 32)
+          export TEST_PASSWORD_HASH=$(php -r 'echo password_hash("test-battle-only", PASSWORD_BCRYPT);')
+          php bin/console doctrine:migrations:migrate -n
+          php bin/console battle:import tests/fixtures
+          npm test

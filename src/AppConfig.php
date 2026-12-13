@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AchievementBattle;
 
+use AchievementBattle\Admin\Settings;
+use Doctrine\DBAL\Connection;
 use DateTimeImmutable;
 use RuntimeException;
 
@@ -15,8 +17,11 @@ final class AppConfig
     /** @var array<string, string> */
     private array $env;
 
-    public function __construct(private readonly string $rootDirectory)
-    {
+    public function __construct(
+        private readonly string $rootDirectory,
+        ?Settings $preferences = null,
+        ?Connection $db = null,
+    ) {
         $settings = require $rootDirectory . '/config/config.php';
 
         if (!is_array($settings)) {
@@ -25,7 +30,21 @@ final class AppConfig
 
         /** @var array<string, mixed> $settings */
         $this->settings = $settings;
-        $this->env = $this->loadEnv($rootDirectory . '/.env');
+        $this->env = $preferences?->values() ?? [];
+        if ($db !== null) {
+            $this->settings['excluded_app_ids'] = $db->fetchAllKeyValue('SELECT id,name FROM game WHERE ignored = 1');
+        }
+    }
+
+    public function steamClient(): SteamApiClient
+    {
+        return new SteamApiClient(
+            $this->steamApiKey(),
+            $this->steamLanguage(),
+            $this->steamConcurrency(),
+            $this->steamBatchDelayMilliseconds(),
+            $this->steamRetryCount(),
+        );
     }
 
     public function achievementPoints(): AchievementPoints
@@ -132,7 +151,7 @@ final class AppConfig
                 'display_name' => $displayName,
                 'profile' => $profile,
                 'profile_type' => $profileType,
-                'fighter_image' => $fighterImage,
+                'fighter_image' => $this->env['portrait_' . $key] ?? $fighterImage,
             ];
         }
 
@@ -249,42 +268,14 @@ final class AppConfig
         return $settings;
     }
 
-    /** @return array<string, string> */
-    private function loadEnv(string $path): array
+    public function envString(string $name, string $default = ''): string
     {
-        if (!is_file($path)) {
-            return [];
-        }
+        $value = $this->env[$name] ?? $_ENV[$name] ?? getenv($name);
 
-        $values = parse_ini_file($path, false, INI_SCANNER_RAW);
-
-        if ($values === false) {
-            throw new RuntimeException('Unable to parse .env.');
-        }
-
-        $env = [];
-
-        foreach ($values as $key => $value) {
-            if (is_string($key) && is_string($value)) {
-                $env[$key] = trim($value, " \t\n\r\0\x0B\"'");
-            }
-        }
-
-        return $env;
+        return is_string($value) && $value !== '' ? $value : $default;
     }
 
-    private function envString(string $name, string $default = ''): string
-    {
-        $runtimeValue = getenv($name);
-
-        if ($runtimeValue !== false && $runtimeValue !== '') {
-            return $runtimeValue;
-        }
-
-        return $this->env[$name] ?? $default;
-    }
-
-    private function envInt(string $name, int $default): int
+    public function envInt(string $name, int $default): int
     {
         $value = $this->envString($name);
 

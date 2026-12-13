@@ -945,39 +945,22 @@ final class IncrementalBattleService
 
     private function maxGamesPerRun(): int
     {
-        return max(1, min(100, $this->envInt('STEAM_MAX_GAMES_PER_RUN', 20)));
+        return max(1, min(100, $this->config->envInt('STEAM_MAX_GAMES_PER_RUN', 20)));
     }
 
     private function cooldownSeconds(): int
     {
-        return max(60, min(86400, $this->envInt('STEAM_RATE_LIMIT_COOLDOWN_SECONDS', 1800)));
+        return max(60, min(86400, $this->config->envInt('STEAM_RATE_LIMIT_COOLDOWN_SECONDS', 1800)));
     }
 
     private function failuresBeforeTemporarySkip(): int
     {
-        return max(1, min(10, $this->envInt('STEAM_FAILURES_BEFORE_SKIP', 1)));
+        return max(1, min(10, $this->config->envInt('STEAM_FAILURES_BEFORE_SKIP', 1)));
     }
 
     private function unavailableRetrySeconds(): int
     {
-        return max(3600, min(2592000, $this->envInt('STEAM_UNAVAILABLE_RETRY_SECONDS', 604800)));
-    }
-
-    private function envInt(string $name, int $default): int
-    {
-        $runtime = getenv($name);
-
-        if (is_string($runtime) && filter_var($runtime, FILTER_VALIDATE_INT) !== false) {
-            return (int) $runtime;
-        }
-
-        $path = $this->config->rootDirectory() . '/.env';
-        $values = is_file($path) ? parse_ini_file($path, false, INI_SCANNER_RAW) : false;
-        $value = is_array($values) ? ($values[$name] ?? null) : null;
-
-        return is_string($value) && filter_var($value, FILTER_VALIDATE_INT) !== false
-            ? (int) $value
-            : $default;
+        return max(3600, min(2592000, $this->config->envInt('STEAM_UNAVAILABLE_RETRY_SECONDS', 604800)));
     }
 
     private function cooldownUntil(): ?int

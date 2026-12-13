@@ -14,7 +14,7 @@ final class ConsoleAchievementService
 {
     private readonly AchievementPoints $points;
 
-    public function __construct(private readonly AppConfig $config)
+    public function __construct(private readonly AppConfig $config, private readonly ?CacheRepository $cache = null)
     {
         $this->points = $config->achievementPoints();
     }
@@ -31,8 +31,10 @@ final class ConsoleAchievementService
             return $snapshot;
         }
 
-        $import = $this->loadImport();
-        $importModifiedAt = @filemtime($this->config->rootDirectory() . '/var/import/console-achievements.json');
+        $import = $this->cache === null ? $this->loadImport() : ($this->cache->read('console-achievements') ?? []);
+        $importModifiedAt = $this->cache !== null
+            ? $this->cache->modifiedAt('console-achievements')
+            : @filemtime($this->config->rootDirectory() . '/var/import/console-achievements.json');
         $metadata = $import['_sync'] ?? null;
         $sync = is_array($metadata) && is_array($metadata['playstation'] ?? null) ? $metadata['playstation'] : [];
         $lastSuccessTimes = [];

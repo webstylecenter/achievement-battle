@@ -1,0 +1,21 @@
+{
+  "game_fingerprint": "100:10",
+  "data": {
+    "unlocked": 2,
+    "total": 3,
+    "achievements": [
+      {
+        "api_name": "unlock0",
+        "name": "First 0",
+        "achieved": true,
+        "unlock_time": 1797100000
+      },
+      {
+        "api_name": "unlock1",
+        "name": "First 1",
+        "achieved": true,
+        "unlock_time": 1797100001
+      }
+    ]
+  }
+}

@@ -1,0 +1,11 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+        bind:
+            string $rootDirectory: '%kernel.project_dir%'
+    AchievementBattle\:
+        resource: ../src/
+        exclude: ['../src/Entity/', '../src/Kernel.php', '../src/AchievementPoints.php', '../src/Api/*Request.php', '../src/Api/*Response.php']
+    AchievementBattle\SteamApiClient:
+        factory: ['@AchievementBattle\AppConfig', steamClient]

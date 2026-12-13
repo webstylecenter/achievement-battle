@@ -1,0 +1,77 @@
+{
+  "competition": {
+    "mode": "all_time"
+  },
+  "sync": {
+    "complete": true
+  },
+  "generated_at": "2026-12-13T10:00:00Z",
+  "players": [
+    {
+      "key": "peter",
+      "name": "Peter",
+      "steam_name": "peter",
+      "steam_id": "1",
+      "avatar": "/assets/favicon.svg",
+      "hours_played": 20,
+      "rare_achievements": [
+        {
+          "name": "First",
+          "game_name": "Test game",
+          "game_image": "https://cdn.akamai.steamstatic.com/steam/apps/10/header.jpg",
+          "percentage": 4
+        }
+      ],
+      "recent_games": [
+        {
+          "name": "Test game",
+          "image": "https://cdn.akamai.steamstatic.com/steam/apps/10/header.jpg",
+          "hours": 20
+        }
+      ]
+    },
+    {
+      "key": "florian",
+      "name": "Florian",
+      "steam_name": "florian",
+      "steam_id": "2",
+      "avatar": "/assets/favicon.svg",
+      "hours_played": 20,
+      "rare_achievements": [
+        {
+          "name": "First",
+          "game_name": "Test game",
+          "game_image": "https://cdn.akamai.steamstatic.com/steam/apps/10/header.jpg",
+          "percentage": 4
+        }
+      ],
+      "recent_games": [
+        {
+          "name": "Test game",
+          "image": "https://cdn.akamai.steamstatic.com/steam/apps/10/header.jpg",
+          "hours": 20
+        }
+      ]
+    }
+  ],
+  "shared_games": [
+    {
+      "name": "Test game",
+      "image": "https://cdn.akamai.steamstatic.com/steam/apps/10/header.jpg",
+      "achievement_total": 3,
+      "last_played": 1797100000,
+      "players": {
+        "peter": {
+          "unlocked": 1,
+          "percentage": 33,
+          "hours": 20
+        },
+        "florian": {
+          "unlocked": 1,
+          "percentage": 33,
+          "hours": 20
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+framework:
+    secret: '%env(APP_SECRET)%'
+    session:
+        cookie_secure: auto
+        cookie_samesite: lax
+    csrf_protection: true
+    http_client: ~
+    lock: flock
+    rate_limiter:
+        subscriptions: { policy: fixed_window, limit: 10, interval: '1 minute' }
+    serializer: ~
+    validation: ~
+    router: { utf8: true }
+doctrine:
+    dbal:
+        # These tables are maintained by DBAL migrations, outside the ORM.
+        schema_filter: '~^(?!(battle_record|battle_unlock|push_subscription)$)~'
+        url: '%env(resolve:DATABASE_URL)%'
+    orm:
+        mappings:
+            Battle:
+                is_bundle: false
+                type: attribute
+                dir: '%kernel.project_dir%/src/Entity'
+                prefix: AchievementBattle\Entity
+doctrine_migrations:
+    migrations_paths:
+        DoctrineMigrations: '%kernel.project_dir%/migrations'
+api_platform:
+    title: Achievement Battle
+    formats:
+        json: ['application/json']
+    mapping:
+        paths: ['%kernel.project_dir%/src/Api', '%kernel.project_dir%/src/Entity']
+    defaults:
+        stateless: false
+        normalization_context: { skip_null_values: false }
+security:
+    password_hashers:
+        Symfony\Component\Security\Core\User\InMemoryUser: auto
+    providers:
+        administrators:
+            memory:
+                users:
+                    admin: { password: '%env(ADMIN_PASSWORD_HASH)%', roles: [ROLE_ADMIN] }
+    firewalls:
+        main:
+            lazy: true
+            login_throttling: { max_attempts: 5 }
+            form_login:
+                login_path: login
+                check_path: login
+                enable_csrf: true
+                default_target_path: /admin/
+            logout:
+                path: logout
+                enable_csrf: true
+                target: /
+    access_control:
+        - { path: ^/admin/login$, roles: PUBLIC_ACCESS }
+        - { path: '^/(admin|api/admin)', roles: ROLE_ADMIN }
