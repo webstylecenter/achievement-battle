@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../i18n'
 import { nextTick, onMounted, onUnmounted, ref, computed } from 'vue'
 import { dateFormatter } from '../battle'
 const platform = defineModel()
@@ -6,7 +7,7 @@ const props = defineProps(['players', 'sync'])
 const missing = computed(() =>
     props.players.filter((p) => !p.platform_scores?.playstation?.imported).map((p) => p.name),
 )
-const labels = { all: 'All platforms', pc: 'Steam', playstation: 'PlayStation' }
+const labels = computed(() => ({ all: t('allPlatforms'), pc: 'Steam', playstation: 'PlayStation' }))
 const open = ref(false)
 const toggle = ref(null)
 const menu = ref(null)
@@ -51,7 +52,7 @@ function navigate(event) {
             class="platform-switch-toggle"
             id="platform-toggle"
             type="button"
-            :aria-label="'Select platform: ' + labels[platform]"
+            :aria-label="t('selectPlatform') + labels[platform]"
             aria-haspopup="menu"
             :aria-expanded="open"
             aria-controls="platform-menu"
@@ -84,7 +85,7 @@ function navigate(event) {
             class="platform-menu"
             id="platform-menu"
             role="menu"
-            aria-label="Choose platform"
+            :aria-label="t('choosePlatform')"
             :hidden="!open"
             @keydown="navigate"
         >
@@ -127,17 +128,17 @@ function navigate(event) {
                     </svg>
 
                     <span class="platform-warning-tooltip" role="tooltip" id="playstation-warning-tooltip"
-                        >PlayStation data may be out of date (last recorded import:
+                        >{{ t('outdated') }}
                         {{
                             sync.last_success_at
                                 ? dateFormatter.format(new Date(sync.last_success_at))
-                                : 'unknown'
-                        }}). Check the sync service and PSN token if it has been over 24 hours.</span
+                                : t('unknown')
+                        }}{{ t('checkSync') }}</span
                     >
                 </span>
             </button>
             <p v-if="missing.length" class="platform-menu-note" id="platform-menu-note">
-                No PlayStation import for: {{ missing.join(', ') }}.
+                {{ t('noImport') }} {{ missing.join(', ') }}.
             </p>
         </div>
     </div>

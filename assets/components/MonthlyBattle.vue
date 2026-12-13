@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../i18n'
 import { computed, ref, watch } from 'vue'
 import {
     dayFormatter,
@@ -30,8 +31,8 @@ const rows = computed(() =>
     <section class="monthly-battle" id="monthly-battle" aria-labelledby="monthly-title">
         <div class="monthly-battle-heading">
             <div>
-                <span class="monthly-kicker">Monthly showdown</span>
-                <h2 id="monthly-title">Achievements this month</h2>
+                <span class="monthly-kicker">{{ t('monthly') }}</span>
+                <h2 id="monthly-title">{{ t('thisMonth') }}</h2>
             </div>
             <span class="monthly-range" id="monthly-range"
                 >{{ dayFormatter.format(new Date(month.starts_at)) }} –
@@ -51,7 +52,7 @@ const rows = computed(() =>
                 type="button"
                 class="monthly-track period-history-toggle"
                 id="monthly-history-toggle"
-                :aria-label="expanded ? 'Hide previous months' : 'Show previous months'"
+                :aria-label="expanded ? t('hideMonths') : t('showMonths')"
                 aria-controls="monthly-history"
                 :aria-expanded="expanded"
                 @click="expanded = !expanded"
@@ -84,7 +85,9 @@ const rows = computed(() =>
         </p>
         <div class="period-history" id="monthly-history" :hidden="!expanded">
             <div class="period-history-heading">
-                <strong>Previous months</strong><span>{{ players[0].name }} / {{ players[1].name }}</span>
+                <strong>{{ t('previousMonths') }}</strong><span
+                    >{{ players[0].name }} / {{ players[1].name }}</span
+                >
             </div>
             <div class="period-history-list">
                 <div v-for="row in rows" :key="row.label" class="period-history-row">
@@ -107,7 +110,7 @@ const rows = computed(() =>
                         }}</strong>
                     </div>
                 </div>
-                <p v-if="!rows.length" class="period-history-empty">No previous months available yet.</p>
+                <p v-if="!rows.length" class="period-history-empty">{{ t('noMonths') }}</p>
             </div>
         </div>
     </section>

@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../i18n'
 import { dayFormatter, numberFormatter, wholeNumber } from '../battle'
 import GameImage from './GameImage.vue'
 defineProps(['players', 'games'])
@@ -6,28 +7,27 @@ defineProps(['players', 'games'])
 <template>
     <section class="section" id="shared-games-section">
         <div class="section-heading">
-            <p class="eyebrow">Recent shared games</p>
-            <h2>Unfinished games both players have played</h2>
+            <p class="eyebrow">{{ t('shared') }}</p>
+            <h2>{{ t('unfinished') }}</h2>
             <p>
-                Sorted by the most recent activity. Games where either player already reached 100% are hidden.
+                {{ t('sort') }}
             </p>
         </div>
         <div class="shared-games" id="shared-games">
             <div v-if="!games.length" class="config-note">
-                No unfinished games that both players have played were found.
+                {{ t('noShared') }}
             </div>
             <article v-for="game in games" class="shared-row">
                 <div class="shared-game-info">
                     <GameImage class="shared-game-cover" :src="game.image" :icon="game.icon" />
                     <div class="shared-game-copy">
-                        <strong>{{ game.name }}</strong
-                        ><span
-                            >{{ numberFormatter.format(game.achievement_total) }} achievements ·
+                        <strong>{{ game.name }}</strong><span
+                            >{{ numberFormatter.format(game.achievement_total) }} {{ t('achievementUnit') }} ·
                             {{
                                 game.last_played > 0
-                                    ? 'Last activity ' +
+                                    ? t('lastActivity') +
                                       dayFormatter.format(new Date(game.last_played * 1000))
-                                    : 'No recent activity date'
+                                    : t('noActivity')
                             }}</span
                         >
                     </div>
@@ -39,8 +39,9 @@ defineProps(['players', 'games'])
                     :class="{ winner: game.winner === player.key }"
                 >
                     <div class="shared-player-top">
-                        <strong>{{ player.name }}</strong
-                        ><span>{{ game.players[player.key].unlocked }} / {{ game.achievement_total }}</span>
+                        <strong>{{ player.name }}</strong><span
+                            >{{ game.players[player.key].unlocked }} / {{ game.achievement_total }}</span
+                        >
                     </div>
                     <div class="micro-progress">
                         <span
@@ -48,9 +49,9 @@ defineProps(['players', 'games'])
                         ></span>
                     </div>
                     <small
-                        >{{ game.players[player.key].percentage }}% complete ·
-                        {{ wholeNumber.format(game.players[player.key].hours) }}h played
-                        {{ game.winner === player.key ? '· leading' : '' }}</small
+                        >{{ game.players[player.key].percentage }}% {{ t('complete') }} ·
+                        {{ wholeNumber.format(game.players[player.key].hours) }}{{ t('hoursPlayed') }}
+                        {{ game.winner === player.key ? t('leading') : '' }}</small
                     >
                 </div>
             </article>

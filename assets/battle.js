@@ -1,17 +1,18 @@
-export const numberFormatter = new Intl.NumberFormat('nl-NL')
-export const wholeNumber = new Intl.NumberFormat('nl-NL', { maximumFractionDigits: 0 })
-export const dateFormatter = new Intl.DateTimeFormat('nl-NL', {
+import { t, formatter } from './i18n'
+export const numberFormatter = formatter(Intl.NumberFormat)
+export const wholeNumber = formatter(Intl.NumberFormat, { maximumFractionDigits: 0 })
+export const dateFormatter = formatter(Intl.DateTimeFormat, {
     dateStyle: 'medium',
     timeStyle: 'short',
 })
-export const dayFormatter = new Intl.DateTimeFormat('nl-NL', {
+export const dayFormatter = formatter(Intl.DateTimeFormat, {
     dateStyle: 'medium',
 })
-export const unlockDayFormatter = new Intl.DateTimeFormat('nl-NL', {
+export const unlockDayFormatter = formatter(Intl.DateTimeFormat, {
     dateStyle: 'medium',
     timeZone: 'Europe/Amsterdam',
 })
-export const historyMonthFormatter = new Intl.DateTimeFormat('nl-NL', {
+export const historyMonthFormatter = formatter(Intl.DateTimeFormat, {
     month: 'long',
     year: 'numeric',
     timeZone: 'Europe/Amsterdam',
@@ -90,20 +91,25 @@ export function battleLeftPercentage(leftScore, rightScore) {
 }
 
 export function monthlyResultText(left, right, leftScore, rightScore) {
-    const resetTime = 'the 1st of the month at 00:00 NL'
+    const resetTime = t('resetTime')
 
     if (leftScore === 0 && rightScore === 0) {
-        return `No achievements unlocked yet this month · resets ${resetTime}`
+        return t('emptyMonth') + resetTime
     }
 
     if (leftScore === rightScore) {
-        return `Monthly battle is tied at ${numberFormatter.format(leftScore)} · resets ${resetTime}`
+        return t('tieMonth', { count: numberFormatter.format(leftScore) }) + resetTime
     }
 
     const winner = leftScore > rightScore ? left : right
     const lead = Math.abs(leftScore - rightScore)
 
-    return `${winner.name} leads this month by ${numberFormatter.format(lead)} achievement${lead === 1 ? '' : 's'} · resets ${resetTime}`
+    return (
+        t(lead === 1 ? 'leadMonthOne' : 'leadMonth', {
+            name: winner.name,
+            count: numberFormatter.format(lead),
+        }) + resetTime
+    )
 }
 
 export function steamAchievementsPerHour(score) {
@@ -113,7 +119,7 @@ export function steamAchievementsPerHour(score) {
 
 export function formatAchievementRate(value) {
     return Number.isFinite(value)
-        ? new Intl.NumberFormat('nl-NL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)
+        ? formatter(Intl.NumberFormat, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)
         : '—'
 }
 

@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../i18n'
 import { reactive, ref, watch } from 'vue'
 import GameImage from './GameImage.vue'
 const props = defineProps(['token'])
@@ -17,13 +18,13 @@ async function load() {
         if (!response.ok || response.redirected) throw Error()
         games.value = await response.json()
     } catch (e) {
-        if (e.name !== 'AbortError') status.value = 'Could not load games. Please sign in again.'
+        if (e.name !== 'AbortError') status.value = 'loadError'
     }
 }
 watch(filters, () => (page.value = 1))
 watch([filters, page], load, { immediate: true })
 async function save(form) {
-    status.value = 'Saving…'
+    status.value = 'saving'
     try {
         const response = await fetch(form.action, {
             method: 'POST',
@@ -33,26 +34,28 @@ async function save(form) {
         if (!response.ok || response.redirected) throw Error()
         form.reset()
         await load()
-        status.value = 'Saved. Exclusions apply after the next full Steam sync.'
+        status.value = 'gameSaved'
     } catch {
-        status.value = 'Could not save this game. Check your session and file.'
+        status.value = 'gameFailed'
     }
 }
 </script>
 <template>
-    <h2>Games</h2>
+    <h2>{{ t('games') }}</h2>
     <div class="fields">
-        <label>Search<input v-model.trim="filters.name" type="search" placeholder="Game name" /></label>
-        <label><input v-model="filters.missing" type="checkbox" /> Missing Steam thumbnail</label>
-        <label><input v-model="filters.ignored" type="checkbox" /> Ignored only</label>
+        <label
+            >{{ t('search') }}<input v-model.trim="filters.name" type="search" :placeholder="t('gameName')"
+        /></label>
+        <label><input v-model="filters.missing" type="checkbox" /> {{ t('missing') }}</label>
+        <label><input v-model="filters.ignored" type="checkbox" /> {{ t('ignored') }}</label>
     </div>
-    <p role="status">{{ status }}</p>
-    <p v-if="!games.length">No games found.</p>
+    <p role="status">{{ t(status) }}</p>
+    <p v-if="!games.length">{{ t('noGames') }}</p>
     <form
         class="game"
         v-for="game in games"
         :key="game.id"
-        :action="'/admin/games/' + game.id"
+        :action="'/api/admin/games/' + game.id"
         @submit.prevent="save($event.target)"
     >
         <GameImage
@@ -62,26 +65,20 @@ async function save(form) {
             <strong>{{ game.name }}</strong>
             <p>
                 #{{ game.id }} ·
-                {{
-                    game.missing === null
-                        ? 'Unchecked'
-                        : game.missing
-                          ? 'Missing Steam thumbnail'
-                          : 'Steam thumbnail available'
-                }}
+                {{ game.missing === null ? t('unchecked') : game.missing ? t('missing') : t('available') }}
             </p>
-            <label><input type="checkbox" name="ignored" :checked="game.ignored" /> Ignore game</label>
+            <label><input type="checkbox" name="ignored" :checked="game.ignored" /> {{ t('ignore') }}</label>
         </div>
         <div>
             <label
-                >Override cover<input type="file" name="cover" accept="image/jpeg,image/png,image/webp"
+                >{{ t('cover') }}<input type="file" name="cover" accept="image/jpeg,image/png,image/webp"
             /></label>
-            <label v-if="game.cover"><input type="checkbox" name="reset" /> Restore Steam image</label>
+            <label v-if="game.cover"><input type="checkbox" name="reset" /> {{ t('reset') }}</label>
         </div>
-        <button>Save</button>
+        <button>{{ t('save') }}</button>
     </form>
     <nav>
-        <button :disabled="page === 1" @click="page--">Previous</button>{{ page
-        }}<button :disabled="games.length < 25" @click="page++">Next</button>
+        <button :disabled="page === 1" @click="page--">{{ t('previous') }}</button>{{ page
+        }}<button :disabled="games.length < 25" @click="page++">{{ t('next') }}</button>
     </nav>
 </template>

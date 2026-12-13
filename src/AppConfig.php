@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace AchievementBattle;
 
+use AchievementBattle\Admin\Dto\Preferences;
+use AchievementBattle\Admin\Enum\Setting;
 use AchievementBattle\Admin\Settings;
-use Doctrine\DBAL\Connection;
+use AchievementBattle\Battle\Dto\PlayerConfig;
 use DateTimeImmutable;
+use Doctrine\DBAL\Connection;
 use RuntimeException;
 
 final class AppConfig
@@ -14,8 +17,7 @@ final class AppConfig
     /** @var array<string, mixed> */
     private array $settings;
 
-    /** @var array<string, string> */
-    private array $env;
+    private readonly Preferences $preferences;
 
     public function __construct(
         private readonly string $rootDirectory,
@@ -30,7 +32,7 @@ final class AppConfig
 
         /** @var array<string, mixed> $settings */
         $this->settings = $settings;
-        $this->env = $preferences?->values() ?? [];
+        $this->preferences = $preferences?->load() ?? new Preferences();
         if ($db !== null) {
             $this->settings['excluded_app_ids'] = $db->fetchAllKeyValue('SELECT id,name FROM game WHERE ignored = 1');
         }
@@ -50,34 +52,19 @@ final class AppConfig
     public function achievementPoints(): AchievementPoints
     {
         return new AchievementPoints(
-            basePoints: $this->scoreSetting('SCORE_BASE_POINTS', 10, 0, 1000000),
-            sizeThreshold: $this->scoreSetting('SCORE_SIZE_THRESHOLD', 30, 1, 1000000),
-            sizeExponent: $this->scoreSetting('SCORE_SIZE_EXPONENT', 1.5, 0, 10),
-            rarityWeight: $this->scoreSetting('SCORE_RARITY_WEIGHT', 1, 0, 100),
-            rarityFloor: $this->scoreSetting('SCORE_RARITY_FLOOR_PERCENT', 0.1, 0.000001, 100),
-            completionBonus: $this->scoreSetting('SCORE_COMPLETION_BONUS_PERCENT', 25, 0, 1000),
-            rarePercent: $this->scoreSetting('SCORE_RARE_THRESHOLD_PERCENT', 10, 0, 100),
+            basePoints: $this->number(Setting::ScoreBasePoints),
+            sizeThreshold: $this->number(Setting::ScoreSizeThreshold),
+            sizeExponent: $this->number(Setting::ScoreSizeExponent),
+            rarityWeight: $this->number(Setting::ScoreRarityWeight),
+            rarityFloor: $this->number(Setting::ScoreRarityFloorPercent),
+            completionBonus: $this->number(Setting::ScoreCompletionBonusPercent),
+            rarePercent: $this->number(Setting::ScoreRareThresholdPercent),
         );
     }
 
-    private function scoreSetting(string $name, float $default, float $minimum, float $maximum): float
+    public function number(Setting $setting): int|float
     {
-        $raw = $this->envString($name);
-        if ($raw === '') {
-            return $default;
-        }
-
-        $value = filter_var($raw, FILTER_VALIDATE_FLOAT);
-        if (!is_float($value) || !is_finite($value) || $value < $minimum || $value > $maximum) {
-            throw new RuntimeException(sprintf('%s must be between %g and %g.', $name, $minimum, $maximum));
-        }
-
-        return $value;
-    }
-
-    public function rootDirectory(): string
-    {
-        return $this->rootDirectory;
+        return $setting->parse($this->envString($setting->value, (string) $setting->limits()->default));
     }
 
     public function steamApiKey(): string
@@ -92,29 +79,25 @@ final class AppConfig
 
     public function steamConcurrency(): int
     {
-        return max(1, min(6, $this->envInt('STEAM_CONCURRENCY', 2)));
+        return (int) $this->number(Setting::SteamConcurrency);
     }
 
     public function steamBatchDelayMilliseconds(): int
     {
-        return max(0, min(5000, $this->envInt('STEAM_BATCH_DELAY_MS', 350)));
+        return (int) $this->number(Setting::SteamBatchDelayMs);
     }
 
     public function steamRetryCount(): int
     {
-        return max(1, min(8, $this->envInt('STEAM_RETRY_COUNT', 5)));
+        return (int) $this->number(Setting::SteamRetryCount);
     }
 
     public function rarityCacheMaxAgeSeconds(): int
     {
-        return max(3600, $this->envInt('RARITY_CACHE_MAX_AGE_SECONDS', 604800));
+        return (int) $this->number(Setting::RarityCacheMaxAgeSeconds);
     }
 
-    /**
-     * @return list<array{
-     *     key: string, display_name: string, profile: string, profile_type: string, fighter_image: string
-     * }>
-     */
+    /** @return list<PlayerConfig> */
     public function players(): array
     {
         $players = $this->settings['players'] ?? null;
@@ -146,13 +129,13 @@ final class AppConfig
                 throw new RuntimeException('Invalid player configuration.');
             }
 
-            $normalizedPlayers[] = [
-                'key' => $key,
-                'display_name' => $displayName,
-                'profile' => $profile,
-                'profile_type' => $profileType,
-                'fighter_image' => $this->env['portrait_' . $key] ?? $fighterImage,
-            ];
+            $normalizedPlayers[] = new PlayerConfig(
+                $key,
+                $displayName,
+                $profile,
+                $profileType,
+                $this->preferences->value('portrait_' . $key) ?? $fighterImage,
+            );
         }
 
         return $normalizedPlayers;
@@ -268,24 +251,11 @@ final class AppConfig
         return $settings;
     }
 
-    public function envString(string $name, string $default = ''): string
+    private function envString(string $name, string $default = ''): string
     {
-        $value = $this->env[$name] ?? $_ENV[$name] ?? getenv($name);
+        $value = $this->preferences->value($name) ?? $_ENV[$name] ?? getenv($name);
 
         return is_string($value) && $value !== '' ? $value : $default;
-    }
-
-    public function envInt(string $name, int $default): int
-    {
-        $value = $this->envString($name);
-
-        if ($value === '') {
-            return $default;
-        }
-
-        $validated = filter_var($value, FILTER_VALIDATE_INT);
-
-        return is_int($validated) ? $validated : $default;
     }
 
     private function settingInt(string $name, int $default): int

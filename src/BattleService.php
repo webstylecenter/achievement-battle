@@ -4,14 +4,15 @@ declare(strict_types=1);
 
 namespace AchievementBattle;
 
+use AchievementBattle\Battle\Dto\Competition;
+use AchievementBattle\Battle\Dto\Player;
+use AchievementBattle\Battle\Dto\Snapshot;
 use DateTimeImmutable;
 use DateTimeZone;
 use RuntimeException;
 
 final class BattleService
 {
-    private const SNAPSHOT_CACHE_KEY = 'battle-snapshot';
-
     public function __construct(
         private readonly AppConfig $config,
         private readonly SteamApiClient $steam,
@@ -19,14 +20,7 @@ final class BattleService
     ) {
     }
 
-    /** @return array<string, mixed>|null */
-    public function cachedSnapshot(): ?array
-    {
-        return $this->cache->read(self::SNAPSHOT_CACHE_KEY);
-    }
-
-    /** @return array<string, mixed> */
-    public function refresh(): array
+    public function refresh(): Snapshot
     {
         $players = [];
         $gamesByPlayer = [];
@@ -35,9 +29,9 @@ final class BattleService
         $excluded = $this->config->excludedAppIds();
 
         foreach ($this->config->players() as $playerConfig) {
-            $steamId = $playerConfig['profile_type'] === 'vanity'
-                ? $this->steam->resolveVanityUrl($playerConfig['profile'])
-                : $playerConfig['profile'];
+            $steamId = $playerConfig->profileType === 'vanity'
+                ? $this->steam->resolveVanityUrl($playerConfig->profile)
+                : $playerConfig->profile;
             $summary = $this->steam->playerSummary($steamId);
             $games = [];
 
@@ -51,14 +45,14 @@ final class BattleService
                 $games[$appId] = $this->normalizeGame($game);
             }
 
-            $playerKey = $playerConfig['key'];
+            $playerKey = $playerConfig->key;
             $achievementLoad = $this->loadAchievements($playerKey, $steamId, $games);
             $players[$playerKey] = [
                 'key' => $playerKey,
-                'name' => $playerConfig['display_name'],
-                'fighter_image' => $playerConfig['fighter_image'],
+                'name' => $playerConfig->displayName,
+                'fighter_image' => $playerConfig->fighterImage,
                 'steam_id' => $steamId,
-                'steam_name' => $this->stringValue($summary['personaname'] ?? null) ?? $playerConfig['display_name'],
+                'steam_name' => $this->stringValue($summary['personaname'] ?? null) ?? $playerConfig->displayName,
                 'avatar' => $this->stringValue($summary['avatarfull'] ?? null) ?? '',
                 'profile_url' => $this->stringValue($summary['profileurl'] ?? null) ?? '',
                 'account_created' => $this->intValue($summary['timecreated'] ?? null),
@@ -92,24 +86,23 @@ final class BattleService
             throw new RuntimeException('Exactly two player results are required.');
         }
 
-        $snapshot = [
-            'generated_at' => gmdate(DATE_ATOM),
-            'competition' => $competition,
-            'players' => [$output[$keys[0]], $output[$keys[1]]],
-            'shared_games' => $this->sharedGames(
+        $snapshot = new Snapshot(
+            generated_at: gmdate(DATE_ATOM),
+            competition: $competition,
+            players: [$output[$keys[0]], $output[$keys[1]]],
+            shared_games: $this->sharedGames(
                 $keys[0],
                 $keys[1],
                 $gamesByPlayer,
                 $achievementsByPlayer,
             ),
-            'excluded_games' => array_map(
+            excluded_games: array_map(
                 static fn (string $name, int $appId): array => ['app_id' => $appId, 'name' => $name],
                 array_values($excluded),
                 array_keys($excluded),
             ),
-        ];
+        );
 
-        $this->cache->write(self::SNAPSHOT_CACHE_KEY, $snapshot);
 
         return $snapshot;
     }
@@ -264,14 +257,13 @@ final class BattleService
 
     /**
      * @param array<string, array<string, mixed>> $players
-     * @return array{mode: string, timestamp: int|null, starts_at: string|null, source_player: string|null}
      */
-    private function competitionStart(array $players): array
+    private function competitionStart(array $players): Competition
     {
         $mode = $this->config->achievementStartMode();
 
         if ($mode === 'all_time') {
-            return ['mode' => $mode, 'timestamp' => null, 'starts_at' => null, 'source_player' => null];
+            return new Competition($mode);
         }
 
         if ($mode === 'date') {
@@ -287,12 +279,12 @@ final class BattleService
                 throw new RuntimeException('Unable to parse achievement_start.date.');
             }
 
-            return [
-                'mode' => $mode,
-                'timestamp' => $dateTime->getTimestamp(),
-                'starts_at' => $dateTime->format(DATE_ATOM),
-                'source_player' => null,
-            ];
+            return new Competition(
+                mode: $mode,
+                timestamp: $dateTime->getTimestamp(),
+                starts_at: $dateTime->format(DATE_ATOM),
+                source_player: null,
+            );
         }
 
         $playerKey = $this->config->achievementStartPlayerKey();
@@ -304,38 +296,37 @@ final class BattleService
             throw new RuntimeException('Unable to determine the configured player account creation date.');
         }
 
-        return [
-            'mode' => $mode,
-            'timestamp' => $timestamp,
-            'starts_at' => gmdate(DATE_ATOM, $timestamp),
-            'source_player' => $playerKey,
-        ];
+        return new Competition(
+            mode: $mode,
+            timestamp: $timestamp,
+            starts_at: gmdate(DATE_ATOM, $timestamp),
+            source_player: $playerKey,
+        );
     }
 
     /**
-     * @param array<string, mixed> $player
+     * @param array{key:string,name:string,steam_name:string,steam_id:string,account_created:?int,
+     * avatar:string,fighter_image:string,profile_url:string,recent_raw:list<array<string,mixed>>} $player
      * @param array<int, array<string, mixed>> $games
      * @param array<int, array<string, mixed>> $achievementData
      * @param array<string, int> $sync
-     * @param array<string, mixed> $competition
-     * @return array<string, mixed>
      */
     private function buildPlayer(
         array $player,
         array $games,
         array $achievementData,
         array $sync,
-        array $competition,
-    ): array {
+        Competition $competition,
+    ): Player {
         $lifetime = 0;
         $battle = 0;
         $lifetimePerfect = 0;
         $battlePerfect = 0;
         $gamesWithAchievements = 0;
         $playtime = 0;
-        $start = $this->intValue($competition['timestamp'] ?? null);
-        $isSourcePlayer = ($competition['mode'] ?? null) === 'player_created'
-            && ($competition['source_player'] ?? null) === ($player['key'] ?? null);
+        $start = $this->intValue($competition->timestamp);
+        $isSourcePlayer = ($competition->mode) === 'player_created'
+            && ($competition->source_player) === $player['key'];
 
         foreach ($games as $appId => $game) {
             $playtime += $this->intValue($game['playtime_forever'] ?? null) ?? 0;
@@ -374,27 +365,27 @@ final class BattleService
             $battlePerfect += $isPerfect && $latestUnlock >= $start ? 1 : 0;
         }
 
-        return [
-            'key' => $player['key'],
-            'name' => $player['name'],
-            'steam_name' => $player['steam_name'],
-            'steam_id' => $player['steam_id'],
-            'account_created' => $player['account_created'],
-            'avatar' => $player['avatar'],
-            'fighter_image' => $player['fighter_image'],
-            'profile_url' => $player['profile_url'],
-            'achievement_count' => $battle,
-            'lifetime_achievement_count' => $lifetime,
-            'completed_games' => $battlePerfect,
-            'lifetime_completed_games' => $lifetimePerfect,
-            'games_with_achievements' => $gamesWithAchievements,
-            'games_included' => count($games),
-            'hours_played' => round($playtime / 60),
-            'playtime_minutes' => $playtime,
-            'recent_games' => $this->recentGames($games, $player['recent_raw'] ?? []),
-            'rare_achievements' => $this->rareAchievements($games, $achievementData),
-            'sync' => $sync,
-        ];
+        return new Player(
+            key: $player['key'],
+            name: $player['name'],
+            steam_name: $player['steam_name'],
+            steam_id: $player['steam_id'],
+            account_created: $player['account_created'],
+            avatar: $player['avatar'],
+            fighter_image: $player['fighter_image'],
+            profile_url: $player['profile_url'],
+            achievement_count: $battle,
+            lifetime_achievement_count: $lifetime,
+            completed_games: $battlePerfect,
+            lifetime_completed_games: $lifetimePerfect,
+            games_with_achievements: $gamesWithAchievements,
+            games_included: count($games),
+            hours_played: round($playtime / 60),
+            playtime_minutes: $playtime,
+            recent_games: $this->recentGames($games, $player['recent_raw']),
+            rare_achievements: $this->rareAchievements($games, $achievementData),
+            sync: $sync,
+        );
     }
 
     /**

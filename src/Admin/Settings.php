@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AchievementBattle\Admin;
 
+use AchievementBattle\Admin\Dto\Preferences;
 use AchievementBattle\CacheRepository;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
@@ -19,8 +20,7 @@ final readonly class Settings
         $this->key = hash('sha256', 'battle-config:' . $secret, true);
     }
 
-    /** @return array<string,string> */
-    public function values(): array
+    public function load(): Preferences
     {
         $settings = array_filter($this->cache->read('preferences') ?? [], 'is_string');
         if (isset($settings['STEAM_API_KEY'])) {
@@ -33,12 +33,16 @@ final readonly class Settings
             ) ?: throw new \RuntimeException('Unable to decrypt Steam key.');
         }
 
-        return $settings;
+        $key = $settings['STEAM_API_KEY'] ?? null;
+        $language = $settings['STEAM_LANGUAGE'] ?? null;
+        unset($settings['STEAM_API_KEY'], $settings['STEAM_LANGUAGE']);
+
+        return new Preferences($key, $language, $settings);
     }
 
-    /** @param array<string,string> $values */
-    public function save(array $values): void
+    public function save(Preferences $preferences): void
     {
+        $values = $preferences->storage();
         if (isset($values['STEAM_API_KEY'])) {
             if (!preg_match('/^[a-f0-9]{32}$/iD', $values['STEAM_API_KEY'])) {
                 throw new BadRequestHttpException('Invalid Steam API key.');

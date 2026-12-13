@@ -38,7 +38,7 @@ final readonly class SyncCommand
 
         if ($platform === 'steam' && !$offline) {
             $snapshot = $this->battle->refresh();
-            $io->writeln(json_encode($snapshot['sync'] ?? [], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT));
+            $io->writeln(json_encode($snapshot->sync ?? [], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT));
 
             return 0;
         }

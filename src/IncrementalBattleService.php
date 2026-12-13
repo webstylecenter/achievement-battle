@@ -4,13 +4,19 @@ declare(strict_types=1);
 
 namespace AchievementBattle;
 
+use AchievementBattle\Admin\Enum\Setting;
+use AchievementBattle\Battle\Dto\Competition;
+use AchievementBattle\Battle\Dto\Player;
+use AchievementBattle\Battle\Dto\PlayerConfig;
+use AchievementBattle\Battle\Dto\Snapshot;
+use AchievementBattle\Battle\Dto\SteamSync;
+use AchievementBattle\Battle\SnapshotStore;
 use DateTimeImmutable;
 use DateTimeZone;
 use RuntimeException;
 
 final class IncrementalBattleService
 {
-    private const SNAPSHOT_KEY = 'battle-snapshot';
     private const RATE_LIMIT_KEY = 'steam-rate-limit';
 
     public function __construct(
@@ -18,24 +24,17 @@ final class IncrementalBattleService
         private readonly SteamApiClient $steam,
         private readonly CacheRepository $cache,
         private readonly BattleService $battle,
+        private readonly SnapshotStore $store,
     ) {
     }
 
-    /** @return array<string, mixed>|null */
-    public function cachedSnapshot(): ?array
+    public function refresh(): Snapshot
     {
-        return $this->cache->read(self::SNAPSHOT_KEY);
-    }
-
-    /** @return array<string, mixed> */
-    public function refresh(): array
-    {
-        $snapshot = $this->cachedSnapshot();
+        $snapshot = $this->store->load();
         $cooldownUntil = $this->cooldownUntil();
 
         if ($cooldownUntil !== null && $snapshot !== null) {
-            $snapshot['sync'] = $this->withCooldown($snapshot['sync'] ?? null, $cooldownUntil);
-            $this->cache->write(self::SNAPSHOT_KEY, $snapshot);
+            $snapshot->sync = ($snapshot->sync ?? new SteamSync())->withCooldown($cooldownUntil);
 
             return $snapshot;
         }
@@ -78,50 +77,41 @@ final class IncrementalBattleService
         }
 
         $status = $this->status($contexts);
-        $sync = [
-            'complete' => $status['pending'] === 0,
-            'initial_complete' => $status['missing'] === 0,
-            'pending_games' => $status['pending'],
-            'missing_games' => $status['missing'],
-            'unavailable_games' => count($status['unavailable']),
-            'unavailable_items' => $status['unavailable'],
-            'processed_this_run' => $processed,
-            'temporarily_unavailable_this_run' => $temporarilyUnavailable,
-            'rate_limited' => $rateLimited,
-            'rate_limited_until' => $cooldownUntil,
-        ];
+        $sync = new SteamSync(
+            complete: $status['pending'] === 0,
+            initial_complete: $status['missing'] === 0,
+            pending_games: $status['pending'],
+            missing_games: $status['missing'],
+            unavailable_games: count($status['unavailable']),
+            unavailable_items: $status['unavailable'],
+            processed_this_run: $processed,
+            temporarily_unavailable_this_run: $temporarilyUnavailable,
+            rate_limited: $rateLimited,
+            rate_limited_until: $cooldownUntil,
+        );
 
         if ($status['pending'] === 0) {
             $snapshot = $this->battle->refresh();
-            $snapshot['sync'] = $sync;
-            $this->cache->write(self::SNAPSHOT_KEY, $snapshot);
+            $snapshot->sync = $sync;
 
             return $snapshot;
         }
 
-        if ($snapshot !== null && $this->wasInitiallyComplete($snapshot)) {
+        if ($snapshot !== null && ($snapshot->sync->initial_complete ?? true)) {
             $snapshot = $this->refreshSnapshotMetadata($snapshot, $contexts);
-            $snapshot['sync'] = $sync;
-            $this->cache->write(self::SNAPSHOT_KEY, $snapshot);
+            $snapshot->sync = $sync;
 
             return $snapshot;
         }
 
         $snapshot = $this->partialSnapshot($contexts, $status, $sync);
-        $this->cache->write(self::SNAPSHOT_KEY, $snapshot);
 
         return $snapshot;
     }
 
     /**
      * @return array<string, array{
-     *     config: array{
-     *         key: string,
-     *         display_name: string,
-     *         profile: string,
-     *         profile_type: string,
-     *         fighter_image: string
-     *     },
+     *     config: PlayerConfig,
      *     steam_id: string,
      *     summary: array<string, mixed>,
      *     games: array<int, array<string, mixed>>,
@@ -136,9 +126,9 @@ final class IncrementalBattleService
         $excluded = $this->config->excludedAppIds();
 
         foreach ($this->config->players() as $player) {
-            $steamId = $player['profile_type'] === 'vanity'
-                ? $this->steam->resolveVanityUrl($player['profile'])
-                : $player['profile'];
+            $steamId = $player->profileType === 'vanity'
+                ? $this->steam->resolveVanityUrl($player->profile)
+                : $player->profile;
             $games = [];
 
             foreach ($this->steam->ownedGames($steamId) as $game) {
@@ -152,7 +142,7 @@ final class IncrementalBattleService
                 }
             }
 
-            $contexts[$player['key']] = [
+            $contexts[$player->key] = [
                 'config' => $player,
                 'steam_id' => $steamId,
                 'summary' => $this->steam->playerSummary($steamId),
@@ -171,13 +161,7 @@ final class IncrementalBattleService
 
     /**
      * @param array<string, array{
-     *     config: array{
-     *         key: string,
-     *         display_name: string,
-     *         profile: string,
-     *         profile_type: string,
-     *         fighter_image: string
-     *     },
+     *     config: PlayerConfig,
      *     steam_id: string,
      *     summary: array<string, mixed>,
      *     games: array<int, array<string, mixed>>,
@@ -227,13 +211,7 @@ final class IncrementalBattleService
 
     /**
      * @param array<string, array{
-     *     config: array{
-     *         key: string,
-     *         display_name: string,
-     *         profile: string,
-     *         profile_type: string,
-     *         fighter_image: string
-     *     },
+     *     config: PlayerConfig,
      *     steam_id: string,
      *     summary: array<string, mixed>,
      *     games: array<int, array<string, mixed>>,
@@ -553,13 +531,7 @@ final class IncrementalBattleService
 
     /**
      * @param array<string, array{
-     *     config: array{
-     *         key: string,
-     *         display_name: string,
-     *         profile: string,
-     *         profile_type: string,
-     *         fighter_image: string
-     *     },
+     *     config: PlayerConfig,
      *     steam_id: string,
      *     summary: array<string, mixed>,
      *     games: array<int, array<string, mixed>>,
@@ -571,10 +543,8 @@ final class IncrementalBattleService
      *     players: array<string, array{pending: int, missing: int}>,
      *     unavailable: list<array{player_key: string, app_id: int, name: string, retry_after: int, reason: string}>
      * } $status
-     * @param array<string, mixed> $sync
-     * @return array<string, mixed>
      */
-    private function partialSnapshot(array $contexts, array $status, array $sync): array
+    private function partialSnapshot(array $contexts, array $status, SteamSync $sync): Snapshot
     {
         $competition = $this->competition($contexts);
         $players = [];
@@ -583,39 +553,31 @@ final class IncrementalBattleService
             $players[] = $this->partialPlayer($key, $context, $competition, $status['players'][$key]);
         }
 
-        return [
-            'generated_at' => gmdate(DATE_ATOM),
-            'competition' => $competition,
-            'sync' => $sync,
-            'players' => $players,
-            'shared_games' => [],
-            'excluded_games' => array_map(
+        return new Snapshot(
+            generated_at: gmdate(DATE_ATOM),
+            competition: $competition,
+            sync: $sync,
+            players: $players,
+            shared_games: [],
+            excluded_games: array_map(
                 static fn (string $name, int $appId): array => ['app_id' => $appId, 'name' => $name],
                 array_values($this->config->excludedAppIds()),
                 array_keys($this->config->excludedAppIds()),
             ),
-        ];
+        );
     }
 
     /**
      * @param array{
-     *     config: array{
-     *         key: string,
-     *         display_name: string,
-     *         profile: string,
-     *         profile_type: string,
-     *         fighter_image: string
-     *     },
+     *     config: PlayerConfig,
      *     steam_id: string,
      *     summary: array<string, mixed>,
      *     games: array<int, array<string, mixed>>,
      *     recent: list<array<string, mixed>>
      * } $context
-     * @param array<string, mixed> $competition
      * @param array{pending: int, missing: int} $status
-     * @return array<string, mixed>
      */
-    private function partialPlayer(string $key, array $context, array $competition, array $status): array
+    private function partialPlayer(string $key, array $context, Competition $competition, array $status): Player
     {
         $lifetime = 0;
         $battle = 0;
@@ -623,8 +585,8 @@ final class IncrementalBattleService
         $battlePerfect = 0;
         $gamesWithAchievements = 0;
         $minutes = 0;
-        $start = $this->int($competition['timestamp'] ?? null);
-        $sourcePlayer = ($competition['source_player'] ?? null) === $key;
+        $start = $this->int($competition->timestamp);
+        $sourcePlayer = ($competition->source_player) === $key;
 
         foreach ($context['games'] as $appId => $game) {
             $minutes += $this->int($game['playtime_forever'] ?? null) ?? 0;
@@ -664,66 +626,50 @@ final class IncrementalBattleService
             $battlePerfect += $isPerfect && $latestUnlock >= $start ? 1 : 0;
         }
 
-        return [
-            'key' => $key,
-            'name' => $context['config']['display_name'],
-            'steam_name' => is_string($context['summary']['personaname'] ?? null)
+        return new Player(
+            key: $key,
+            name: $context['config']->displayName,
+            steam_name: is_string($context['summary']['personaname'] ?? null)
                 ? $context['summary']['personaname']
-                : $context['config']['display_name'],
-            'steam_id' => $context['steam_id'],
-            'account_created' => $this->int($context['summary']['timecreated'] ?? null),
-            'avatar' => is_string($context['summary']['avatarfull'] ?? null) ? $context['summary']['avatarfull'] : '',
-            'fighter_image' => $context['config']['fighter_image'],
-            'profile_url' => is_string($context['summary']['profileurl'] ?? null)
+                : $context['config']->displayName,
+            steam_id: $context['steam_id'],
+            account_created: $this->int($context['summary']['timecreated'] ?? null),
+            avatar: is_string($context['summary']['avatarfull'] ?? null) ? $context['summary']['avatarfull'] : '',
+            fighter_image: $context['config']->fighterImage,
+            profile_url: is_string($context['summary']['profileurl'] ?? null)
                 ? $context['summary']['profileurl']
                 : '',
-            'achievement_count' => $battle,
-            'lifetime_achievement_count' => $lifetime,
-            'completed_games' => $battlePerfect,
-            'lifetime_completed_games' => $perfect,
-            'games_with_achievements' => $gamesWithAchievements,
-            'games_included' => count($context['games']),
-            'hours_played' => round($minutes / 60),
-            'playtime_minutes' => $minutes,
-            'recent_games' => $this->recentGames($context['games'], $context['recent']),
-            'rare_achievements' => [],
-            'sync' => ['pending_games' => $status['pending'], 'missing_games' => $status['missing']],
-        ];
+            achievement_count: $battle,
+            lifetime_achievement_count: $lifetime,
+            completed_games: $battlePerfect,
+            lifetime_completed_games: $perfect,
+            games_with_achievements: $gamesWithAchievements,
+            games_included: count($context['games']),
+            hours_played: round($minutes / 60),
+            playtime_minutes: $minutes,
+            recent_games: $this->recentGames($context['games'], $context['recent']),
+            rare_achievements: [],
+            sync: ['pending_games' => $status['pending'], 'missing_games' => $status['missing']],
+        );
     }
 
     /**
-     * @param array<string, mixed> $snapshot
      * @param array<string, array{
-     *     config: array{
-     *         key: string,
-     *         display_name: string,
-     *         profile: string,
-     *         profile_type: string,
-     *         fighter_image: string
-     *     },
+     *     config: PlayerConfig,
      *     steam_id: string,
      *     summary: array<string, mixed>,
      *     games: array<int, array<string, mixed>>,
      *     recent: list<array<string, mixed>>
      * }> $contexts
-     * @return array<string, mixed>
      */
-    private function refreshSnapshotMetadata(array $snapshot, array $contexts): array
+    private function refreshSnapshotMetadata(Snapshot $snapshot, array $contexts): Snapshot
     {
-        $players = $snapshot['players'] ?? null;
+        $players = $snapshot->players;
 
-        if (!is_array($players)) {
-            return $snapshot;
-        }
+        foreach ($players as $player) {
+            $key = $player->key;
 
-        foreach ($players as $index => $player) {
-            if (!is_array($player)) {
-                continue;
-            }
-
-            $key = is_string($player['key'] ?? null) ? $player['key'] : null;
-
-            if ($key === null || !isset($contexts[$key])) {
+            if (!isset($contexts[$key])) {
                 continue;
             }
 
@@ -731,23 +677,21 @@ final class IncrementalBattleService
             $createdAt = $this->int($context['summary']['timecreated'] ?? null);
 
             if ($createdAt !== null && $createdAt > 0) {
-                $player['account_created'] = $createdAt;
+                $player->account_created = $createdAt;
             }
 
-            $player['steam_name'] = is_string($context['summary']['personaname'] ?? null)
+            $player->steam_name = is_string($context['summary']['personaname'] ?? null)
                 ? $context['summary']['personaname']
-                : $context['config']['display_name'];
-            $player['avatar'] = is_string($context['summary']['avatarfull'] ?? null)
+                : $context['config']->displayName;
+            $player->avatar = is_string($context['summary']['avatarfull'] ?? null)
                 ? $context['summary']['avatarfull']
                 : '';
-            $player['profile_url'] = is_string($context['summary']['profileurl'] ?? null)
+            $player->profile_url = is_string($context['summary']['profileurl'] ?? null)
                 ? $context['summary']['profileurl']
                 : '';
-            $player['recent_games'] = $this->recentGames($context['games'], $context['recent']);
-            $players[$index] = $player;
+            $player->recent_games = $this->recentGames($context['games'], $context['recent']);
         }
 
-        $snapshot['players'] = $players;
 
         return $snapshot;
     }
@@ -824,26 +768,19 @@ final class IncrementalBattleService
 
     /**
      * @param array<string, array{
-     *     config: array{
-     *         key: string,
-     *         display_name: string,
-     *         profile: string,
-     *         profile_type: string,
-     *         fighter_image: string
-     *     },
+     *     config: PlayerConfig,
      *     steam_id: string,
      *     summary: array<string, mixed>,
      *     games: array<int, array<string, mixed>>,
      *     recent: list<array<string, mixed>>
      * }> $contexts
-     * @return array{mode: string, timestamp: int|null, starts_at: string|null, source_player: string|null}
      */
-    private function competition(array $contexts): array
+    private function competition(array $contexts): Competition
     {
         $mode = $this->config->achievementStartMode();
 
         if ($mode === 'all_time') {
-            return ['mode' => $mode, 'timestamp' => null, 'starts_at' => null, 'source_player' => null];
+            return new Competition($mode);
         }
 
         if ($mode === 'date') {
@@ -856,12 +793,12 @@ final class IncrementalBattleService
                 throw new RuntimeException('Unable to parse achievement_start.date.');
             }
 
-            return [
-                'mode' => $mode,
-                'timestamp' => $value->getTimestamp(),
-                'starts_at' => $value->format(DATE_ATOM),
-                'source_player' => null,
-            ];
+            return new Competition(
+                mode: $mode,
+                timestamp: $value->getTimestamp(),
+                starts_at: $value->format(DATE_ATOM),
+                source_player: null,
+            );
         }
 
         $playerKey = $this->config->achievementStartPlayerKey();
@@ -873,12 +810,12 @@ final class IncrementalBattleService
             throw new RuntimeException('Unable to determine the configured player account creation date.');
         }
 
-        return [
-            'mode' => $mode,
-            'timestamp' => $timestamp,
-            'starts_at' => gmdate(DATE_ATOM, $timestamp),
-            'source_player' => $playerKey,
-        ];
+        return new Competition(
+            mode: $mode,
+            timestamp: $timestamp,
+            starts_at: gmdate(DATE_ATOM, $timestamp),
+            source_player: $playerKey,
+        );
     }
 
     /** @param array<string, mixed>|null $response */
@@ -945,22 +882,22 @@ final class IncrementalBattleService
 
     private function maxGamesPerRun(): int
     {
-        return max(1, min(100, $this->config->envInt('STEAM_MAX_GAMES_PER_RUN', 20)));
+        return (int) $this->config->number(Setting::SteamMaxGamesPerRun);
     }
 
     private function cooldownSeconds(): int
     {
-        return max(60, min(86400, $this->config->envInt('STEAM_RATE_LIMIT_COOLDOWN_SECONDS', 1800)));
+        return (int) $this->config->number(Setting::SteamRateLimitCooldownSeconds);
     }
 
     private function failuresBeforeTemporarySkip(): int
     {
-        return max(1, min(10, $this->config->envInt('STEAM_FAILURES_BEFORE_SKIP', 1)));
+        return (int) $this->config->number(Setting::SteamFailuresBeforeSkip);
     }
 
     private function unavailableRetrySeconds(): int
     {
-        return max(3600, min(2592000, $this->config->envInt('STEAM_UNAVAILABLE_RETRY_SECONDS', 604800)));
+        return (int) $this->config->number(Setting::SteamUnavailableRetrySeconds);
     }
 
     private function cooldownUntil(): ?int
@@ -977,24 +914,6 @@ final class IncrementalBattleService
         $this->cache->write(self::RATE_LIMIT_KEY, ['until' => $until]);
 
         return $until;
-    }
-
-    /** @param array<string, mixed> $snapshot */
-    private function wasInitiallyComplete(array $snapshot): bool
-    {
-        $sync = $snapshot['sync'] ?? null;
-
-        return !is_array($sync) || ($sync['initial_complete'] ?? false) === true;
-    }
-
-    /** @return array<string, mixed> */
-    private function withCooldown(mixed $sync, int $until): array
-    {
-        $result = JsonRecord::from($sync) ?? [];
-        $result['rate_limited'] = true;
-        $result['rate_limited_until'] = $until;
-
-        return $result;
     }
 
     private function int(mixed $value): ?int

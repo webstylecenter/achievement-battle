@@ -1,15 +1,17 @@
 <script setup>
+import { t } from './i18n'
+import LanguageSwitch from './components/LanguageSwitch.vue'
 import { onMounted, ref } from 'vue'
 import GameManager from './components/GameManager.vue'
 const config = ref(null)
 const status = ref('')
 async function refresh() {
-    const response = await fetch('/admin/settings')
+    const response = await fetch('/api/admin/settings')
     config.value = await response.json()
 }
 onMounted(refresh)
 async function save(form) {
-    status.value = 'Saving…'
+    status.value = 'saving'
     try {
         const result = await fetch(form.action, {
             method: 'POST',
@@ -19,67 +21,67 @@ async function save(form) {
         if (!result.ok || result.redirected) throw Error()
         form.reset()
         await refresh()
-        status.value = 'Saved. Run the Steam sync to refresh all statistics.'
+        status.value = 'saved'
     } catch {
-        status.value = 'Save failed. Check your session, values and image size.'
+        status.value = 'failed'
     }
 }
 </script>
 <template>
     <main class="admin" v-if="config">
         <nav>
-            <a href="/">Dashboard</a><a href="/notifications">Notifications</a>
+            <LanguageSwitch /> <a href="/">{{ t('dashboard') }}</a><a href="/notifications">{{
+                t('alerts')
+            }}</a>
             <form action="/admin/logout" method="post">
-                <input type="hidden" name="_csrf_token" :value="config.logout" /><button>Sign out</button>
+                <input type="hidden" name="_csrf_token" :value="config.logout" /><button>
+                    {{ t('logout') }}
+                </button>
             </form>
         </nav>
-        <h1>Battle settings</h1>
-        <p role="status">{{ status }}</p>
-        <form action="/admin/settings" method="post" @submit.prevent="save($event.target)">
+        <h1>{{ t('settings') }}</h1>
+        <p role="status">{{ t(status) }}</p>
+        <form action="/api/admin/settings" method="post" @submit.prevent="save($event.target)">
             <h2>Steam</h2>
             <div class="fields">
                 <label
-                    >API key<input
+                    >{{ t('apiKey')
+                    }}<input
                         name="STEAM_API_KEY"
                         autocomplete="off"
                         type="password"
                         pattern="[0-9a-fA-F]{32}"
-                        :placeholder="config.hasKey ? 'Saved · leave blank to keep' : 'Enter Steam key'"
+                        :placeholder="config.hasKey ? t('keep') : t('enter')"
                 /></label>
                 <label
-                    >Language<input name="STEAM_LANGUAGE" :value="config.values.STEAM_LANGUAGE" required
+                    >{{ t('language') }}<input name="STEAM_LANGUAGE" :value="config.language" required
                 /></label>
             </div>
             <template v-for="score in [false, true]">
-                <h2 v-if="score">Achievement score</h2>
+                <h2 v-if="score">{{ t('score') }}</h2>
                 <div class="fields">
                     <label
-                        v-for="key in Object.keys(config.ranges).filter(
-                            (k) => k.startsWith('SCORE_') === score,
+                        v-for="{ key, value, limits, decimal } in config.fields.filter(
+                            (f) => f.decimal === score,
                         )"
                         :key="key"
                     >
-                        {{
-                            key
-                                .replace(/^(STEAM|SCORE)_/, '')
-                                .replaceAll('_', ' ')
-                                .toLowerCase()
-                        }}
+                        {{ t(key) }}
                         <input
                             type="number"
                             :name="key"
-                            :value="config.values[key]"
-                            :min="config.ranges[key][0]"
-                            :max="config.ranges[key][1]"
-                            :step="score ? 'any' : 1"
+                            :value="value"
+                            :min="limits.min"
+                            :max="limits.max"
+                            :step="decimal ? 'any' : 1"
                             required
                         />
                     </label></div
             ></template>
-            <h2>Background images</h2>
-            <p>JPEG, PNG or WebP · max. 5 MiB and 12 MP</p>
+            <h2>{{ t('images') }}</h2>
+            <p>{{ t('imageInfo') }}</p>
             <div class="fields">
-                <div v-for="(url, key) in config.portraits" :key="key">
+                <div v-for="{ url, key } in config.portraits" :key="key">
                     <img :src="url" alt="" />
                     <label
                         >{{ key
@@ -88,10 +90,12 @@ async function save(form) {
                             :name="'portrait_' + key"
                             accept="image/png,image/webp,image/jpeg"
                     /></label>
-                    <label><input type="checkbox" :name="'reset_portrait_' + key" /> Restore default</label>
+                    <label
+                        ><input type="checkbox" :name="'reset_portrait_' + key" /> {{ t('restore') }}</label
+                    >
                 </div>
             </div>
-            <button>Save settings</button>
+            <button>{{ t('saveSettings') }}</button>
         </form>
         <GameManager :token="config.token" />
     </main>

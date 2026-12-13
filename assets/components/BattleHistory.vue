@@ -1,4 +1,5 @@
 <script setup>
+import { t, locale } from '../i18n'
 import { computed, ref, onMounted, onUnmounted } from 'vue'
 import { numberFormatter, reducedMotion } from '../battle'
 const props = defineProps(['players'])
@@ -76,10 +77,8 @@ const chart = computed(() => {
         return path + (weekly ? `H${x(today + dayMs)}` : 'H1000')
     })
     const dateLabel = (time) =>
-        new Date(time).toLocaleDateString('en-GB', { timeZone: 'UTC', dateStyle: 'medium' })
-    const labels = weekly
-        ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-        : [dateLabel(start), dateLabel(end)]
+        new Date(time).toLocaleDateString(locale.value, { timeZone: 'UTC', dateStyle: 'medium' })
+    const labels = weekly ? t('days').split(' ') : [dateLabel(start), dateLabel(end)]
 
     return {
         weekly,
@@ -87,22 +86,22 @@ const chart = computed(() => {
         totals,
         ceiling,
         labels,
-        range: `Battle achievement count from ${dateLabel(start)} to ${dateLabel(end)}`,
+        range: t('range', { start: dateLabel(start), end: dateLabel(end) }),
     }
 })
 </script>
 <template>
     <article class="stat-card history-card" ref="card" id="achievement-history">
         <div class="history-heading">
-            <h3 class="panel-title">Battle achievement history</h3>
-            <div class="history-period" role="group" aria-label="History period">
+            <h3 class="panel-title">{{ t('history') }}</h3>
+            <div class="history-period" role="group" :aria-label="t('period')">
                 <button
                     @click="selection = $event.target.value"
                     type="button"
                     value="week"
                     :aria-pressed="selection === 'week'"
                 >
-                    This week
+                    {{ t('week') }}
                 </button>
                 <button
                     @click="selection = $event.target.value"
@@ -110,7 +109,7 @@ const chart = computed(() => {
                     value="year"
                     :aria-pressed="selection === 'year'"
                 >
-                    Past year
+                    {{ t('year') }}
                 </button>
                 <button
                     @click="selection = $event.target.value"
@@ -118,15 +117,13 @@ const chart = computed(() => {
                     value="all"
                     :aria-pressed="selection === 'all'"
                 >
-                    All time
+                    {{ t('total') }}
                 </button>
             </div>
         </div>
 
         <div id="history-plot">
-            <template v-if="!chart.weekly && chart.totals.every((n) => n === 0)"
-                >No counted achievements available for this platform.</template
-            >
+            <template v-if="!chart.weekly && chart.totals.every((n) => n === 0)">{{ t('noCount') }}</template>
             <template v-else>
                 <div class="history-legend">
                     <span v-for="(player, i) in players" :key="player.key" class="history-player"

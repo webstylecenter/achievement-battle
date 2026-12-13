@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AchievementBattle\Notification;
 
+use AchievementBattle\Notification\Dto\Unlock;
 use Doctrine\DBAL\Connection;
 
 final readonly class UnlockLedger
@@ -77,7 +78,7 @@ final readonly class UnlockLedger
 
             if ($notify) {
                 $title = $game['name'] ?? $this->db->fetchOne('SELECT name FROM game WHERE id = ?', [$id]);
-                $this->publisher->publish(ucfirst($player), $name, is_string($title) ? $title : $id);
+                $this->publisher->publish(new Unlock(ucfirst($player), $name, is_string($title) ? $title : $id));
             }
         }
     }

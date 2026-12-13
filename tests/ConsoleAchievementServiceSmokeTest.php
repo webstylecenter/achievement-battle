@@ -2,6 +2,11 @@
 
 declare(strict_types=1);
 
+use AchievementBattle\Battle\Dto\Competition;
+use AchievementBattle\Battle\Dto\Month;
+use AchievementBattle\Battle\Dto\Player;
+use AchievementBattle\Battle\Dto\Snapshot;
+
 use AchievementBattle\AppConfig;
 use AchievementBattle\ConsoleAchievementService;
 
@@ -48,52 +53,50 @@ $import = [
 
 $store->write('console-achievements', $import);
 
-$snapshot = [
-    'competition' => ['mode' => 'all_time', 'timestamp' => null],
-    'monthly_competition' => [
-        'starts_at' => $month->format(DATE_ATOM),
-        'ends_at' => $month->modify('+1 month')->format(DATE_ATOM),
-    ],
-    'monthly_history' => [
+$snapshot = new Snapshot(
+    competition: new Competition('all_time'),
+    monthly_competition: new Month($month->format(DATE_ATOM), $month->modify('+1 month')->format(DATE_ATOM)),
+    monthly_history: [
         [
             'starts_at' => $previous->format(DATE_ATOM),
             'ends_at' => $month->format(DATE_ATOM),
             'players' => ['peter' => 0, 'florian' => 0],
         ],
     ],
-    'players' => [
-        [
-            'key' => 'peter',
-            'achievement_count' => 10,
-            'lifetime_achievement_count' => 10,
-            'completed_games' => 0,
-            'lifetime_completed_games' => 0,
-            'games_with_achievements' => 1,
-            'monthly_achievement_count' => 3,
-            'hours_played' => 9,
-            'rare_achievements' => [],
-            'recent_games' => [],
-        ],
-        [
-            'key' => 'florian',
-            'achievement_count' => 5,
-            'lifetime_achievement_count' => 5,
-            'completed_games' => 0,
-            'lifetime_completed_games' => 0,
-            'games_with_achievements' => 1,
-            'monthly_achievement_count' => 1,
-            'hours_played' => 6,
-            'rare_achievements' => [],
-            'recent_games' => [],
-        ],
+    players: [
+        new Player(
+            key: 'peter',
+            achievement_count: 10,
+            lifetime_achievement_count: 10,
+            completed_games: 0,
+            lifetime_completed_games: 0,
+            games_with_achievements: 1,
+            monthly_achievement_count: 3,
+            hours_played: 9,
+            rare_achievements: [],
+            recent_games: [],
+        ),
+        new Player(
+            key: 'florian',
+            achievement_count: 5,
+            lifetime_achievement_count: 5,
+            completed_games: 0,
+            lifetime_completed_games: 0,
+            games_with_achievements: 1,
+            monthly_achievement_count: 1,
+            hours_played: 6,
+            rare_achievements: [],
+            recent_games: [],
+        ),
     ],
-];
+);
 
 $result = $service->enrich($snapshot);
-$laterBattle = $snapshot;
-$laterBattle['competition'] = ['mode' => 'fixed', 'timestamp' => $month->modify('+1 month')->getTimestamp()];
+$laterBattle = clone $snapshot;
+$laterBattle->players = array_map(static fn (Player $player): Player => clone $player, $snapshot->players);
+$laterBattle->competition = new Competition('fixed', $month->modify('+1 month')->getTimestamp());
 $filtered = $service->enrich($laterBattle);
-$score = $filtered['players'][0]['platform_scores']['playstation'];
+$score = $filtered->players[0]->platform_scores['playstation'];
 
 if ($score['achievement_count'] !== 0 || $score['unlock_days'] !== [] || $score['lifetime_achievement_count'] !== 1) {
     throw new RuntimeException('Pre-battle trophies should only count towards lifetime totals.');
@@ -103,8 +106,8 @@ if ($score['week_days'] !== [substr($now, 0, 10) => 1]) {
     throw new RuntimeException('Weekly trophies must use Dutch dates independently of the battle start.');
 }
 
-$peter = $result['players'][0]['platform_scores'];
-$florian = $result['players'][1]['platform_scores'];
+$peter = $result->players[0]->platform_scores;
+$florian = $result->players[1]->platform_scores;
 
 if (
     $peter['pc']['achievement_count'] !== 10
@@ -119,9 +122,9 @@ if (
     || array_sum($peter['playstation']['unlock_days']) !== 1
     || $florian['playstation']['imported'] !== true
     || array_key_exists('xbox', $peter)
-    || array_key_exists('xbox', $result['platform_monthly_histories'])
-    || $result['platform_monthly_histories']['playstation'][0]['players']['peter'] !== 0
-    || $result['playstation_sync']['stale'] !== false
+    || array_key_exists('xbox', $result->platform_monthly_histories)
+    || $result->platform_monthly_histories['playstation'][0]['players']['peter'] !== 0
+    || $result->playstation_sync->stale !== false
 ) {
     throw new RuntimeException('PlayStation aggregation or legacy import support failed.');
 }
@@ -130,7 +133,7 @@ $import['_sync']['playstation']['peter'] = $previous->format(DATE_ATOM);
 $store->write('console-achievements', $import);
 $stale = $service->enrich($snapshot);
 
-if ($stale['playstation_sync']['stale'] !== true) {
+if ($stale->playstation_sync->stale !== true) {
     throw new RuntimeException('Stale PlayStation account was not detected.');
 }
 
@@ -138,7 +141,7 @@ unset($import['_sync']);
 $store->write('console-achievements', $import, time() - 172800);
 $legacy = $service->enrich($snapshot);
 
-if ($legacy['playstation_sync']['stale'] !== true) {
+if ($legacy->playstation_sync->stale !== true) {
     throw new RuntimeException('Legacy import file age fallback failed.');
 }
 

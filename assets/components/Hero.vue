@@ -1,4 +1,6 @@
 <script setup>
+import { t } from '../i18n'
+import LanguageSwitch from './LanguageSwitch.vue'
 import { ref, computed, watch, onMounted } from 'vue'
 import { numberFormatter, dayFormatter, dateFormatter, reducedMotion } from '../battle'
 import PlatformSwitch from './PlatformSwitch.vue'
@@ -11,12 +13,10 @@ const impact = ref(false)
 const confetti = ref(null)
 const competitionNote = computed(() => {
     const competition = props.data?.competition
-    if (!competition?.starts_at) return 'Battle score counts all unlocked achievements.'
+    if (!competition?.starts_at) return t('allUnlocked')
     const startDate = dayFormatter.format(new Date(competition.starts_at))
     const source = props.players.find((p) => p.key === competition.source_player)
-    return source
-        ? `Battle score counts achievements unlocked since ${startDate}, when ${source.name}'s Steam account was created.`
-        : `Battle score counts achievements unlocked since ${startDate}.`
+    return source ? t('source', { date: startDate, name: source.name }) : t('start', { date: startDate })
 })
 const lead = computed(() => props.players[0].achievement_count - props.players[1].achievement_count)
 const winner = computed(() => props.players[lead.value > 0 ? 0 : 1])
@@ -77,11 +77,14 @@ function launchConfetti(winnerKey) {
 </script>
 <template>
     <section :class="{ impact }" class="hero" id="battle-hero" aria-labelledby="battle-title">
-        <PlatformSwitch
-            v-model="platform"
-            :players="data?.players ?? []"
-            :sync="data?.playstation_sync ?? {}"
-        />
+        <div class="battle-controls">
+            <PlatformSwitch
+                v-model="platform"
+                :players="data?.players ?? []"
+                :sync="data?.playstation_sync ?? {}"
+            />
+            <LanguageSwitch />
+        </div>
         <div class="versus-portraits" aria-hidden="true">
             <div class="portrait-panel portrait-panel-left">
                 <img
@@ -103,13 +106,13 @@ function launchConfetti(winnerKey) {
         <div class="hero-content">
             <p class="eyebrow">Achievement Battle</p>
             <h1 id="battle-title">Peter vs Florian</h1>
-            <p class="hero-intro">One scoreboard. Every counted achievement. No mercy.</p>
+            <p class="hero-intro">{{ t('intro') }}</p>
             <p class="competition-note" id="competition-note">{{ data ? competitionNote : '' }}</p>
 
             <div class="battle-grid" id="battle-grid" aria-live="polite">
                 <div v-if="error" class="error-card">
-                    <strong>Battle data is not ready.</strong>
-                    <p>{{ error }}</p>
+                    <strong>{{ t('notReady') }}</strong>
+                    <p>{{ t(error) }}</p>
                 </div>
                 <template v-else-if="!data">
                     <article class="fighter fighter-loading">
@@ -145,16 +148,19 @@ function launchConfetti(winnerKey) {
             >
                 <template v-if="players.length">{{
                     lead
-                        ? `${winner.name} leads by ${numberFormatter.format(Math.abs(lead))} achievements.`
-                        : `Dead heat: both have ${numberFormatter.format(players[0].achievement_count)} counted achievements.`
+                        ? t(Math.abs(lead) === 1 ? 'leadOne' : 'lead', {
+                              name: winner.name,
+                              count: numberFormatter.format(Math.abs(lead)),
+                          })
+                        : t('tie', { count: numberFormatter.format(players[0].achievement_count) })
                 }}</template>
             </div>
             <p class="snapshot-time" id="snapshot-time">
                 <template v-if="data?.generated_at"
-                    >Data refreshed: {{ dateFormatter.format(new Date(data.generated_at)) }}</template
+                    >{{ t('refreshed') }} {{ dateFormatter.format(new Date(data.generated_at)) }}</template
                 >
             </p>
-            <a class="scroll-cue" href="#comparison">Scroll for the damage report <span>↓</span></a>
+            <a class="scroll-cue" href="#comparison">{{ t('scroll') }} <span>↓</span></a>
         </div>
         <div class="confetti" id="confetti" ref="confetti" aria-hidden="true"></div>
     </section>

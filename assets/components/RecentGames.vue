@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../i18n'
 import { wholeNumber, dateFormatter } from '../battle'
 import GameImage from './GameImage.vue'
 import PlatformBadge from './PlatformBadge.vue'
@@ -7,8 +8,8 @@ defineProps(['players'])
 <template>
     <section class="section">
         <div class="section-heading">
-            <p class="eyebrow">Recently played</p>
-            <h2>What they have been playing</h2>
+            <p class="eyebrow">{{ t('played') }}</p>
+            <h2>{{ t('playing') }}</h2>
         </div>
         <div class="recent-columns" id="recent-games">
             <article v-for="player in players" :key="player.key" class="player-recent">
@@ -20,13 +21,13 @@ defineProps(['players'])
                             <strong><PlatformBadge :platform="game.platform" /> {{ game.name }}</strong>
                             <span>{{
                                 game.hours === null
-                                    ? 'Last achievement: ' +
+                                    ? t('lastAchievement') +
                                       dateFormatter.format(new Date(game.last_played * 1000))
-                                    : wholeNumber.format(game.hours) + ' hours total'
+                                    : wholeNumber.format(game.hours) + t('hours')
                             }}</span>
                         </div>
                     </div>
-                    <p v-if="!player.recent_games.length">No recent games available.</p>
+                    <p v-if="!player.recent_games.length">{{ t('noRecent') }}</p>
                 </div>
             </article>
         </div>

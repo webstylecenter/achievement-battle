@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+use AchievementBattle\Battle\Dto\Player;
+use AchievementBattle\Battle\Dto\Snapshot;
+use AchievementBattle\Battle\Dto\SteamSync;
+
 use AchievementBattle\CacheRepository;
 use AchievementBattle\PlaytimeHistory;
 
@@ -13,22 +17,23 @@ $publisher = new AchievementBattle\Notification\Publisher($db, '', '', '', '', '
 $ledger = new AchievementBattle\Notification\UnlockLedger($db, $publisher);
 $history = new PlaytimeHistory(new CacheRepository($db, $ledger));
 
-function snapshot(int $timestamp, int $minutes, int $achievements): array
+function snapshot(int $timestamp, int $minutes, int $achievements): Snapshot
 {
-    return [
-        'generated_at' => gmdate(DATE_ATOM, $timestamp),
-        'sync' => ['complete' => true],
-        'players' => [[
-            'steam_id' => '123',
-            'playtime_minutes' => $minutes,
-            'lifetime_achievement_count' => $achievements,
-        ]],
-    ];
+    return new Snapshot(
+        generated_at: gmdate(DATE_ATOM, $timestamp),
+        sync: new SteamSync(complete: true),
+        players: [new Player(
+            key: 'peter',
+            steam_id: '123',
+            playtime_minutes: $minutes,
+            lifetime_achievement_count: $achievements,
+        )],
+    );
 }
 
-function check(mixed $expected, array $result): void
+function check(mixed $expected, Snapshot $result): void
 {
-    if (($result['players'][0]['weekly_achievements_per_hour'] ?? null) !== $expected) {
+    if (($result->players[0]->weekly_achievements_per_hour ?? null) !== $expected) {
         throw new RuntimeException('Unexpected weekly achievement rate.');
     }
 }

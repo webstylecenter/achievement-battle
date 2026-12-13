@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace AchievementBattle;
 
+use AchievementBattle\Battle\Dto\PlayStationSync;
+use AchievementBattle\Battle\Dto\Player;
+use AchievementBattle\Battle\Dto\ScoreSettings;
+use AchievementBattle\Battle\Dto\Snapshot;
 use DateTimeImmutable;
 use DateTimeZone;
 use Throwable;
@@ -17,17 +21,9 @@ final class ConsoleAchievementService
         $this->points = $config->achievementPoints();
     }
 
-    /**
-     * @param array<string, mixed> $snapshot
-     * @return array<string, mixed>
-     */
-    public function enrich(array $snapshot): array
+    public function enrich(Snapshot $snapshot): Snapshot
     {
-        $players = $snapshot['players'] ?? null;
-
-        if (!is_array($players)) {
-            return $snapshot;
-        }
+        $players = $snapshot->players;
 
         $import = $this->cache->read('console-achievements') ?? [];
         $importModifiedAt = $this->cache->modifiedAt('console-achievements');
@@ -36,25 +32,21 @@ final class ConsoleAchievementService
         $lastSuccessTimes = [];
         $missingPlayers = [];
         $unknownSync = false;
-        $month = $snapshot['monthly_competition'] ?? null;
-        $monthStart = is_array($month) ? $this->timestamp($month['starts_at'] ?? null) : null;
-        $monthEnd = is_array($month) ? $this->timestamp($month['ends_at'] ?? null) : null;
-        $competition = is_array($snapshot['competition'] ?? null) ? $snapshot['competition'] : [];
+        $month = $snapshot->monthly_competition ?? null;
+        $monthStart = $this->timestamp($month?->starts_at);
+        $monthEnd = $this->timestamp($month?->ends_at);
+        $competition = $snapshot->competition;
         $buckets = [];
 
-        foreach ($players as $index => $player) {
-            if (!is_array($player) || !is_string($player['key'] ?? null)) {
-                continue;
-            }
-
-            $key = $player['key'];
+        foreach ($players as $player) {
+            $key = $player->key;
             $playerImports = is_array($import[$key] ?? null) ? $import[$key] : [];
             $sources = ['pc' => $this->pcScore($player)];
-            $start = is_int($competition['timestamp'] ?? null) ? $competition['timestamp'] : null;
+            $start = $competition?->timestamp;
 
             if (
-                ($competition['mode'] ?? null) === 'player_created'
-                && ($competition['source_player'] ?? null) === $key
+                $competition?->mode === 'player_created'
+                && $competition->source_player === $key
             ) {
                 $start = null;
             }
@@ -90,23 +82,21 @@ final class ConsoleAchievementService
                 }
             }
 
-            $player['platform_scores'] = $sources;
-            $players[$index] = $player;
+            $player->platform_scores = $sources;
         }
 
-        $snapshot['players'] = $players;
-        $snapshot['score_settings'] = [
-            'rare_percent' => $this->points->rarePercent,
-            'size_threshold' => $this->points->sizeThreshold,
-            'completion_bonus' => $this->points->completionBonus,
-        ];
-        $history = is_array($snapshot['monthly_history'] ?? null) ? $snapshot['monthly_history'] : [];
-        $snapshot['platform_monthly_histories'] = ['pc' => $history];
+        $snapshot->score_settings = new ScoreSettings(
+            rare_percent: $this->points->rarePercent,
+            size_threshold: $this->points->sizeThreshold,
+            completion_bonus: $this->points->completionBonus,
+        );
+        $history = $snapshot->monthly_history;
+        $snapshot->platform_monthly_histories = ['pc' => $history];
 
         $rows = [];
 
         foreach ($history as $row) {
-            if (!is_array($row) || !is_string($row['starts_at'] ?? null)) {
+            if (!is_string($row['starts_at'] ?? null)) {
                 continue;
             }
 
@@ -119,11 +109,7 @@ final class ConsoleAchievementService
             $scores = [];
 
             foreach ($players as $player) {
-                if (!is_array($player) || !is_string($player['key'] ?? null)) {
-                    continue;
-                }
-
-                $key = $player['key'];
+                $key = $player->key;
                 $scores[$key] = $buckets[$key][$bucket] ?? 0;
             }
 
@@ -134,40 +120,39 @@ final class ConsoleAchievementService
             ];
         }
 
-        $snapshot['platform_monthly_histories']['playstation'] = $rows;
+        $snapshot->platform_monthly_histories['playstation'] = $rows;
         $lastSuccess = $lastSuccessTimes === [] ? null : min($lastSuccessTimes);
-        $snapshot['playstation_sync'] = [
-            'last_success_at' => $lastSuccess !== null ? gmdate(DATE_ATOM, $lastSuccess) : null,
-            'stale' => $unknownSync || ($lastSuccess !== null && $lastSuccess < time() - 86400),
-            'missing_players' => $missingPlayers,
-        ];
+        $snapshot->playstation_sync = new PlayStationSync(
+            last_success_at: $lastSuccess !== null ? gmdate(DATE_ATOM, $lastSuccess) : null,
+            stale: $unknownSync || ($lastSuccess !== null && $lastSuccess < time() - 86400),
+            missing_players: $missingPlayers,
+        );
 
         return $snapshot;
     }
 
     /**
-     * @param array<array-key, mixed> $player
      * @return array<string, mixed>
      */
-    private function pcScore(array $player): array
+    private function pcScore(Player $player): array
     {
         return [
-            'achievement_count' => $player['achievement_count'] ?? 0,
-            'lifetime_achievement_count' => $player['lifetime_achievement_count'] ?? 0,
-            'completed_games' => $player['completed_games'] ?? 0,
-            'lifetime_completed_games' => $player['lifetime_completed_games'] ?? 0,
-            'games_with_achievements' => $player['games_with_achievements'] ?? 0,
-            'hours_played' => $player['hours_played'] ?? 0,
-            'playtime_minutes' => $player['playtime_minutes'] ?? null,
-            'weekly_achievements_per_hour' => $player['weekly_achievements_per_hour'] ?? null,
-            'monthly_achievement_count' => $player['monthly_achievement_count'] ?? 0,
-            'battle_points' => $player['battle_points'] ?? 0,
-            'rare_count' => $player['rare_count'] ?? 0,
-            'unlock_days' => $player['unlock_days'] ?? [],
-            'week_days' => $player['week_days'] ?? [],
-            'rare_achievements' => $player['rare_achievements'] ?? [],
-            'recent_games' => $player['recent_games'] ?? [],
-            'recent_achievements' => $player['recent_achievements'] ?? [],
+            'achievement_count' => $player->achievement_count,
+            'lifetime_achievement_count' => $player->lifetime_achievement_count,
+            'completed_games' => $player->completed_games,
+            'lifetime_completed_games' => $player->lifetime_completed_games,
+            'games_with_achievements' => $player->games_with_achievements,
+            'hours_played' => $player->hours_played,
+            'playtime_minutes' => $player->playtime_minutes,
+            'weekly_achievements_per_hour' => $player->weekly_achievements_per_hour,
+            'monthly_achievement_count' => $player->monthly_achievement_count,
+            'battle_points' => $player->battle_points ?? 0,
+            'rare_count' => $player->rare_count ?? 0,
+            'unlock_days' => $player->unlock_days,
+            'week_days' => $player->week_days,
+            'rare_achievements' => $player->rare_achievements,
+            'recent_games' => $player->recent_games,
+            'recent_achievements' => $player->recent_achievements,
             'imported' => true,
         ];
     }

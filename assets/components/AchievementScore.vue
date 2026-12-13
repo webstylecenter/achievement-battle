@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../i18n'
 import { computed } from 'vue'
 import { battleLeftPercentage, numberFormatter } from '../battle'
 const props = defineProps(['players'])
@@ -7,7 +8,9 @@ const share = computed(() => battleLeftPercentage(...props.players.map((p) => p.
 <template>
     <section class="section score-section" id="achievement-score" aria-labelledby="score-title">
         <div class="monthly-battle">
-            <div class="monthly-battle-heading"><h2 id="score-title">Achievement score</h2></div>
+            <div class="monthly-battle-heading">
+                <h2 id="score-title">{{ t('score') }}</h2>
+            </div>
             <div class="monthly-battle-row" id="points-row">
                 <template v-for="(player, i) in players" :key="player.key">
                     <div v-if="i === 1" class="monthly-track" aria-hidden="true">

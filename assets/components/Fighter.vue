@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../i18n'
 import { numberFormatter, wholeNumber } from '../battle'
 defineProps(['player', 'progress', 'platform', 'since', 'maximum'])
 </script>
@@ -16,7 +17,7 @@ defineProps(['player', 'progress', 'platform', 'since', 'maximum'])
                 numberFormatter.format(Math.round(player.achievement_count * progress))
             }}</span>
             <div class="counter-label">
-                {{ since ? 'achievements since battle start' : 'counted achievements' }}
+                {{ since ? t('sinceBattle') : t('counted') }}
             </div>
         </div>
         <div class="progress-track" aria-hidden="true">
@@ -28,13 +29,13 @@ defineProps(['player', 'progress', 'platform', 'since', 'maximum'])
         <div class="mini-stats">
             <div class="mini-stat">
                 <strong>{{ numberFormatter.format(player.completed_games) }}</strong>
-                <span>{{ since ? 'perfect games since start' : 'perfect games' }}</span>
+                <span>{{ since ? t('perfectStart') : t('perfectGames') }}</span>
             </div>
             <div class="mini-stat">
                 <strong>{{
                     platform === 'playstation' ? '—' : wholeNumber.format(player.hours_played) + 'h'
                 }}</strong>
-                <span>{{ platform === 'playstation' ? 'playtime not imported' : 'Steam playtime' }}</span>
+                <span>{{ platform === 'playstation' ? t('notImported') : t('steamTime') }}</span>
             </div>
         </div>
     </article>

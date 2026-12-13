@@ -1,4 +1,5 @@
 <script setup>
+import { t } from './i18n'
 import { computed, ref, onMounted, onUnmounted } from 'vue'
 import { displayPlayers, filteredMonthlyHistory } from './battle'
 import Hero from './components/Hero.vue'
@@ -17,9 +18,9 @@ let stream
 onMounted(async () => {
     try {
         const response = await fetch('/api/battle', { cache: 'no-store' })
-        if (!response.ok) throw Error('No battle snapshot available. Run php bin/console battle:sync.')
+        if (!response.ok) throw Error('noData')
         const { snapshot, hub } = await response.json()
-        if (snapshot.players?.length !== 2) throw Error('Expected exactly two players.')
+        if (snapshot.players?.length !== 2) throw Error('two')
         data.value = snapshot
         if (hub) {
             const url = new URL(hub, location.origin)
@@ -58,17 +59,17 @@ onUnmounted(() => stream?.close())
             <section class="section section-compact">
                 <div class="config-note" id="excluded-games">
                     <template v-if="data.excluded_games?.length"
-                        ><strong>Excluded from every battle statistic:</strong>
+                        ><strong>{{ t('excluded') }}</strong>
                         {{ data.excluded_games.map((g) => g.name).join(', ') }}.</template
                     >
-                    <template v-else><strong>Excluded games:</strong> none.</template>
+                    <template v-else
+                        ><strong>{{ t('excludedGames') }}</strong> {{ t('none') }}</template
+                    >
                 </div>
             </section>
         </template>
     </main>
     <aside aria-live="polite" class="toasts">
-        <article v-for="message in messages">
-            <strong>{{ message.player }}</strong> unlocked {{ message.achievement }} · {{ message.game }}
-        </article>
+        <article v-for="message in messages">{{ t('unlocked', message) }} · {{ message.game }}</article>
     </aside>
 </template>

@@ -23,24 +23,19 @@ final class PageController extends AbstractController
     }
 
     #[Route('/admin/login', name: 'login', methods: ['GET', 'POST'])]
-    public function login(CsrfTokenManagerInterface $csrf, AuthenticationUtils $auth): Response
-    {
+    public function login(
+        CsrfTokenManagerInterface $csrf,
+        AuthenticationUtils $auth,
+        string $rootDirectory,
+    ): Response {
+        $page = $this->page($rootDirectory);
         $token = htmlspecialchars($csrf->getToken('authenticate')->getValue());
-        $error = $auth->getLastAuthenticationError() ? 'Login failed. Please try again.' : '';
+        $failed = $auth->getLastAuthenticationError() ? '1' : '0';
 
-        return new Response(<<<HTML
-            <!doctype html><html lang="en"><meta name="viewport" content="width=device-width, initial-scale=1">
-            <title>Achievement Battle · Admin</title>
-            <style>
-            body{font:18px system-ui;background:#101222;color:white;max-width:22rem;margin:14vh auto;padding:1rem}
-            input,button{box-sizing:border-box;width:100%;padding:1rem;margin:1rem 0;border-radius:.6rem;border:none}
-            button{background:#ffcf47;font-weight:bold;cursor:pointer}
-            </style>
-            <form method="post"><h1>Achievement Battle</h1><p role="alert">$error</p>
-            <input type="hidden" name="_csrf_token" value="$token">
-            <label>Username<input name="_username" value="admin" autocomplete="username" required></label>
-            <label>Password<input type="password" name="_password" autocomplete="current-password" required></label>
-            <button>Sign in</button></form></html>
-            HTML);
+        return $page->setContent(str_replace(
+            'id="app"',
+            sprintf('id="app" data-token="%s" data-failed="%s"', $token, $failed),
+            (string) $page->getContent(),
+        ));
     }
 }

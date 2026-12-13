@@ -41,7 +41,7 @@ DDEV uses PHP 8.5, MariaDB 10.11 and Node 24. Its URL is `mysql://db:db@db:3306/
 
 ## Production installation
 
-Use PHP 8.4 or newer with FPM and CLI, Composer 2, Node 24 and npm. Enable curl, GD with WebP, sodium, OpenSSL, mbstring, intl, XML and the appropriate PDO extension. Set PHP `upload_max_filesize` to at least 5M and `post_max_size` above 10M. Configure a dedicated database and account. Use a fresh release directory with a persistent `public/uploads` and `var/import`. Keep `var/cache` release-local. Allow the web process to write uploads and Symfony cache, and the sync account to write the import directory. Keep secrets out of `public`.
+Use PHP 8.5 or newer with FPM and CLI, Composer 2, Node 24 and npm. Enable curl, GD with WebP, sodium, OpenSSL, mbstring, intl, XML and the appropriate PDO extension. Set PHP `upload_max_filesize` to at least 5M and `post_max_size` above 10M. Configure a dedicated database and account. Use a fresh release directory with a persistent `public/uploads` and `var/import`. Keep `var/cache` release-local. Allow the web process to write uploads and Symfony cache, and the sync account to write the import directory. Keep secrets out of `public`.
 
 ```bash
 umask 027
@@ -198,3 +198,19 @@ The gold counter shows all known lifetime unlocks at or below 10% global rarity,
 | SCORE_RARE_THRESHOLD_PERCENT | 10 | Inclusive cutoff for the gold counter |
 
 Run `ddev composer install` to install development dependencies, then `ddev phpstan` to analyse the project at level 10. Extra arguments are forwarded, for example `ddev phpstan --no-progress`.
+
+## Interface language
+
+The primary browser language selects German for `de` and its regional variants. Other languages default to English. The language selector beside the platform switch updates the page immediately and saves an explicit choice in the `battle_language` cookie for one year. Clear that cookie to follow the browser again. The same choice applies to administration, login and notification preferences. Web Push remembers the choice on the device. Source game titles and achievement descriptions retain the imported language. The Steam language field controls future Steam requests independently.
+
+Edit `assets/locales/en.json` and `assets/locales/de.json` together. Dates and numbers follow the interface language. The competition calendar remains in Europe/Amsterdam.
+
+## API structure
+
+Each domain declares API Platform operations in `Dto`. Request DTOs are deserialized by API Platform, including multipart forms via the Symfony decoder. Providers read data, processors handle writes and mappers build response objects or apply changes. The dashboard reads a typed snapshot from the same database record format as the import command.
+
+- `GET /api/battle` returns the scoreboard and public notification configuration.
+- `GET /api/admin/settings` supplies field limits, portraits and CSRF tokens. The stored Steam key is never returned.
+- `GET /api/admin/games?missing=true&ignored=false&page=1` filters original Steam thumbnails independently of overrides. Add `name` for a partial title match.
+- `POST /api/admin/settings` and `POST /api/admin/games/{id}` require the admin session, multipart data and the `X-CSRF-Token` header.
+- `POST /api/subscriptions` and `DELETE /api/subscriptions` accept a JSON push subscription with endpoint and keys.

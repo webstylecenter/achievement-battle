@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AchievementBattle;
 
+use AchievementBattle\Battle\Dto\Competition;
+use AchievementBattle\Battle\Dto\Snapshot;
 use DateTimeImmutable;
 use DateTimeZone;
 
@@ -23,60 +25,48 @@ final class HistoricalAchievementService
         return 'battle-history-v2:' . $this->points->signature();
     }
 
-    /**
-     * @param array<string, mixed> $snapshot
-     * @return array<string, mixed>
-     */
-    public function enrich(array $snapshot): array
+    public function enrich(Snapshot $snapshot): Snapshot
     {
-        $players = $snapshot['players'] ?? null;
-        $competition = $snapshot['competition'] ?? null;
+        $players = $snapshot->players;
+        $competition = $snapshot->competition ?? null;
 
-        if (!is_array($players) || !is_array($competition)) {
+        if ($competition === null) {
             return $snapshot;
         }
 
-        foreach ($players as $index => $player) {
-            if (!is_array($player)) {
-                continue;
-            }
+        foreach ($players as $player) {
+            $playerKey = $player->key;
 
-            $playerKey = $player['key'] ?? null;
-
-            if (!is_string($playerKey) || $playerKey === '') {
+            if ($playerKey === '') {
                 continue;
             }
 
             $score = $this->score($playerKey, $competition);
 
-            $player['week_days'] = $score['week_days'];
-            $player['recent_achievements'] = $score['recent_achievements'];
-            $players[$index] = $player;
+            $player->week_days = $score['week_days'];
+            $player->recent_achievements = $score['recent_achievements'];
 
             if ($score['cache_files'] === 0) {
                 continue;
             }
 
-            $player['achievement_count'] = $score['battle'];
-            $player['lifetime_achievement_count'] = $score['lifetime'];
-            $player['completed_games'] = $score['battle_perfect'];
-            $player['lifetime_completed_games'] = $score['lifetime_perfect'];
-            $player['games_with_achievements'] = $score['games_with_achievements'];
-            $player['historical_cache_games'] = $score['cache_files'];
-            $player['battle_points'] = $score['points'];
-            $player['rare_count'] = $score['rare'];
-            $player['unlock_days'] = $score['days'];
-            $players[$index] = $player;
+            $player->achievement_count = $score['battle'];
+            $player->lifetime_achievement_count = $score['lifetime'];
+            $player->completed_games = $score['battle_perfect'];
+            $player->lifetime_completed_games = $score['lifetime_perfect'];
+            $player->games_with_achievements = $score['games_with_achievements'];
+            $player->historical_cache_games = $score['cache_files'];
+            $player->battle_points = $score['points'];
+            $player->rare_count = $score['rare'];
+            $player->unlock_days = $score['days'];
         }
 
-        $snapshot['players'] = $players;
-        $snapshot['score_signature'] = $this->scoreSignature();
+        $snapshot->score_signature = $this->scoreSignature();
 
         return $snapshot;
     }
 
     /**
-     * @param array<array-key, mixed> $competition
      * @return array{
      *     battle: int,
      *     lifetime: int,
@@ -89,7 +79,7 @@ final class HistoricalAchievementService
      *     cache_files: int
      * }
      */
-    private function score(string $playerKey, array $competition): array
+    private function score(string $playerKey, Competition $competition): array
     {
         $lifetime = 0;
         $battle = 0;
@@ -107,9 +97,9 @@ final class HistoricalAchievementService
         $cachedNames = $this->cache->read('steam-game-names');
         $names = is_array($cachedNames['names'] ?? null) ? $cachedNames['names'] : [];
         $now = time();
-        $start = is_int($competition['timestamp'] ?? null) ? $competition['timestamp'] : null;
-        $isSourcePlayer = ($competition['mode'] ?? null) === 'player_created'
-            && ($competition['source_player'] ?? null) === $playerKey;
+        $start = $competition->timestamp;
+        $isSourcePlayer = ($competition->mode) === 'player_created'
+            && ($competition->source_player) === $playerKey;
         $excluded = $this->config->excludedAppIds();
 
         foreach ($this->cache->appIds($playerKey) as $appId) {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AchievementBattle\Notification;
 
+use AchievementBattle\Notification\Dto\Unlock;
 use Doctrine\DBAL\Connection;
 use Minishlink\WebPush\Subscription;
 use Minishlink\WebPush\WebPush;
@@ -27,9 +28,9 @@ final readonly class Publisher
     ) {
     }
 
-    public function publish(string $player, string $achievement, string $game): void
+    public function publish(Unlock $unlock): void
     {
-        $message = json_encode(compact('player', 'achievement', 'game'), JSON_THROW_ON_ERROR);
+        $message = json_encode($unlock, JSON_THROW_ON_ERROR);
         if ($this->url !== '') {
             try {
                 $hub = new Hub($this->url, new StaticTokenProvider($this->token), httpClient: $this->http);

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace AchievementBattle;
 
+use AchievementBattle\Battle\Dto\Month;
+use AchievementBattle\Battle\Dto\Player;
+use AchievementBattle\Battle\Dto\Snapshot;
 use DateTimeImmutable;
 use DateTimeZone;
 use RuntimeException;
@@ -20,56 +23,39 @@ final class MonthlyBattleService
         $this->timezone = new DateTimeZone(self::TIMEZONE);
     }
 
-    /**
-     * @param array<string, mixed> $snapshot
-     * @return array<string, mixed>
-     */
-    public function enrich(array $snapshot): array
+    public function enrich(Snapshot $snapshot): Snapshot
     {
         $month = $this->monthWindow();
         $scores = $this->monthlyScores($snapshot, $month);
-        $players = $snapshot['players'] ?? null;
+        $players = $snapshot->players;
 
-        if (is_array($players)) {
-            foreach ($players as $index => $player) {
-                if (!is_array($player)) {
-                    continue;
-                }
-
-                $key = $player['key'] ?? null;
-
-                if (!is_string($key) || $key === '') {
-                    continue;
-                }
-
-                $player['monthly_achievement_count'] = $scores['counts'][$key] ?? 0;
-                $players[$index] = $player;
+        foreach ($players as $player) {
+            $key = $player->key;
+            if ($key !== '') {
+                $player->monthly_achievement_count = $scores['counts'][$key] ?? 0;
             }
-
-            $snapshot['players'] = $players;
         }
 
-        $snapshot['monthly_competition'] = [
-            'starts_at' => $month['starts_at'],
-            'ends_at' => $month['ends_at'],
-            'timezone' => self::TIMEZONE,
-        ];
-        $snapshot['monthly_history'] = $scores['history'];
+        $snapshot->monthly_competition = new Month(
+            starts_at: $month['starts_at'],
+            ends_at: $month['ends_at'],
+            timezone: self::TIMEZONE,
+        );
+        $snapshot->monthly_history = $scores['history'];
 
         return $snapshot;
     }
 
     /**
-     * @param array<string, mixed> $snapshot
      * @param array{start_timestamp: int, end_timestamp: int, starts_at: string, ends_at: string} $month
      * @return array{
      *     counts: array<string, int>,
      *     history: list<array{starts_at: string, ends_at: string, players: array<string, int>}>
      * }
      */
-    private function monthlyScores(array $snapshot, array $month): array
+    private function monthlyScores(Snapshot $snapshot, array $month): array
     {
-        $players = is_array($snapshot['players'] ?? null) ? $snapshot['players'] : [];
+        $players = $snapshot->players;
         $createdAt = $this->florianCreatedAt($players);
         $signature = $this->sourceSignature($month['start_timestamp'], $createdAt);
         $cached = $this->cache->read(self::CACHE_KEY);
@@ -88,13 +74,9 @@ final class MonthlyBattleService
         $firstFlorianUnlock = null;
 
         foreach ($players as $player) {
-            if (!is_array($player)) {
-                continue;
-            }
+            $playerKey = $player->key;
 
-            $playerKey = $player['key'] ?? null;
-
-            if (!is_string($playerKey) || $playerKey === '') {
+            if ($playerKey === '') {
                 continue;
             }
 
@@ -181,16 +163,16 @@ final class MonthlyBattleService
     }
 
     /**
-     * @param array<mixed> $players
+     * @param list<Player> $players
      */
     private function florianCreatedAt(array $players): ?int
     {
         foreach ($players as $player) {
-            if (!is_array($player) || ($player['key'] ?? null) !== 'florian') {
+            if (($player->key) !== 'florian') {
                 continue;
             }
 
-            $createdAt = $player['account_created'] ?? null;
+            $createdAt = $player->account_created;
 
             return is_int($createdAt) && $createdAt > 0 && $createdAt <= time() ? $createdAt : null;
         }
@@ -217,7 +199,7 @@ final class MonthlyBattleService
             $scores = [];
 
             foreach ($this->config->players() as $player) {
-                $key = $player['key'];
+                $key = $player->key;
                 $scores[$key] = $buckets[$key][$cursor->getTimestamp()] ?? 0;
             }
 

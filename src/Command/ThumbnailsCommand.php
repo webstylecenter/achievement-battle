@@ -24,7 +24,7 @@ final readonly class ThumbnailsCommand
         $games = $this->em->getRepository(Game::class)->findBy($all ? [] : ['missing' => null]);
         $checked = 0;
         foreach ($games as $game) {
-            $url = sprintf('https://cdn.akamai.steamstatic.com/steam/apps/%d/header.jpg', $game->getId());
+            $url = sprintf('https://cdn.akamai.steamstatic.com/steam/apps/%d/header.jpg', $game->id);
             try {
                 $response = $this->http->request('HEAD', $url, ['timeout' => 6]);
                 $status = $response->getStatusCode();
@@ -32,9 +32,9 @@ final readonly class ThumbnailsCommand
                     break;
                 }
                 if ($status === 200 && str_starts_with($response->getHeaders()['content-type'][0] ?? '', 'image/')) {
-                    $game->setMissing(false);
+                    $game->missing = false;
                 } elseif ($status === 404 || $status === 410) {
-                    $game->setMissing(true);
+                    $game->missing = true;
                 } else {
                     continue;
                 }

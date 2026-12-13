@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AchievementBattle;
 
+use AchievementBattle\Battle\Dto\Snapshot;
+
 final class PlaytimeHistory
 {
     private const WEEK = 604800;
@@ -13,21 +15,13 @@ final class PlaytimeHistory
     {
     }
 
-    /**
-     * @param array<string, mixed> $snapshot
-     * @return array<string, mixed>
-     */
-    public function enrich(array $snapshot): array
+    public function enrich(Snapshot $snapshot): Snapshot
     {
-        $sync = $snapshot['sync'] ?? null;
-        $players = $snapshot['players'] ?? null;
-        $generatedAt = $snapshot['generated_at'] ?? null;
+        $sync = $snapshot->sync ?? null;
+        $players = $snapshot->players;
+        $generatedAt = $snapshot->generated_at ?? null;
 
-        if (
-            !is_array($sync) || ($sync['complete'] ?? false) !== true
-            || ($sync['rate_limited'] ?? false) === true
-            || !is_array($players) || !is_string($generatedAt)
-        ) {
+        if (!$sync?->complete || $sync->rate_limited || $generatedAt === null) {
             return $snapshot;
         }
 
@@ -37,18 +31,14 @@ final class PlaytimeHistory
             return $snapshot;
         }
 
-        $signature = hash('sha256', serialize($snapshot['excluded_games'] ?? []));
+        $signature = hash('sha256', serialize($snapshot->excluded_games));
 
-        foreach ($players as $index => $player) {
-            if (!is_array($player)) {
-                continue;
-            }
+        foreach ($players as $player) {
+            $id = $player->steam_id;
+            $minutes = $player->playtime_minutes;
+            $achievements = $player->lifetime_achievement_count;
 
-            $id = $player['steam_id'] ?? null;
-            $minutes = $player['playtime_minutes'] ?? null;
-            $achievements = $player['lifetime_achievement_count'] ?? null;
-
-            if (!is_string($id) || !is_int($minutes) || !is_int($achievements)) {
+            if ($id === '' || $minutes === null) {
                 continue;
             }
 
@@ -87,14 +77,14 @@ final class PlaytimeHistory
                 $samples[intdiv($timestamp, 3600)] = $sample;
             }
 
-            $player['weekly_achievements_per_hour'] = null;
+            $player->weekly_achievements_per_hour = null;
 
             if ($baseline !== null) {
                 $played = $minutes - $baseline['minutes'];
                 $earned = $achievements - $baseline['achievements'];
 
                 if ($played > 0 && $earned >= 0) {
-                    $player['weekly_achievements_per_hour'] = $earned * 60 / $played;
+                    $player->weekly_achievements_per_hour = $earned * 60 / $played;
                 }
             }
 
@@ -104,10 +94,8 @@ final class PlaytimeHistory
                 'achievements' => $achievements,
             ];
             $this->cache->write($key, ['samples' => array_values($samples)]);
-            $players[$index] = $player;
         }
 
-        $snapshot['players'] = $players;
 
         return $snapshot;
     }

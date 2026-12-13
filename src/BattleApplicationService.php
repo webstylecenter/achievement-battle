@@ -4,21 +4,22 @@ declare(strict_types=1);
 
 namespace AchievementBattle;
 
+use AchievementBattle\Battle\Dto\Snapshot;
+use AchievementBattle\Battle\SnapshotStore;
+
 final class BattleApplicationService
 {
-    private const SNAPSHOT_KEY = 'battle-snapshot';
-
     public function __construct(
         private readonly IncrementalBattleService $battle,
         private readonly HistoricalAchievementService $historical,
-        private readonly CacheRepository $cache,
+        private readonly SnapshotStore $store,
+        private readonly PlaytimeHistory $playtime,
     ) {
     }
 
-    /** @return array<string, mixed>|null */
-    public function cachedSnapshot(): ?array
+    public function cachedSnapshot(): ?Snapshot
     {
-        $snapshot = $this->battle->cachedSnapshot();
+        $snapshot = $this->store->load();
 
         if ($snapshot === null || $this->hasHistoricalTotals($snapshot)) {
             return $snapshot;
@@ -27,39 +28,28 @@ final class BattleApplicationService
         return $this->historical->enrich($snapshot);
     }
 
-    /** @return array<string, mixed> */
-    public function refresh(): array
+    public function refresh(): Snapshot
     {
         $snapshot = $this->historical->enrich($this->battle->refresh());
-        $snapshot = (new PlaytimeHistory($this->cache))->enrich($snapshot);
-        $this->cache->write(self::SNAPSHOT_KEY, $snapshot);
+        $snapshot = $this->playtime->enrich($snapshot);
+        $this->store->save($snapshot);
 
         return $snapshot;
     }
 
-    /** @param array<string, mixed> $snapshot */
-    private function hasHistoricalTotals(array $snapshot): bool
+    private function hasHistoricalTotals(Snapshot $snapshot): bool
     {
-        $players = $snapshot['players'] ?? null;
+        $players = $snapshot->players;
 
         if (
-            ($snapshot['score_signature'] ?? null) !== $this->historical->scoreSignature()
-            || !is_array($players)
+            ($snapshot->score_signature ?? null) !== $this->historical->scoreSignature()
             || count($players) !== 2
         ) {
             return false;
         }
 
         foreach ($players as $player) {
-            if (
-                !is_array($player)
-                || !isset(
-                    $player['battle_points'],
-                    $player['rare_count'],
-                    $player['unlock_days'],
-                    $player['recent_achievements'],
-                )
-            ) {
+            if ($player->battle_points === null || $player->rare_count === null) {
                 return false;
             }
         }

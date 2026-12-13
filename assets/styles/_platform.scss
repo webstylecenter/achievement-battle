@@ -1,6 +1,8 @@
 /* Top-right Steam/PlayStation selector */
-.platform-switch {
+.battle-controls {
     position: absolute;
+    display: flex;
+    gap: 0.5rem;
     top: 1.5rem;
     right: max(1.25rem, calc((100% - 1180px) / 2));
     z-index: 20;
@@ -23,7 +25,7 @@
 }
 
 .platform-switch-toggle:hover,
-.platform-switch-toggle[aria-expanded="true"] {
+.platform-switch-toggle[aria-expanded='true'] {
     background: rgba(22, 56, 90, 0.65);
     border-color: rgba(255, 255, 255, 0.45);
 }
@@ -52,7 +54,7 @@
     transition: transform 160ms ease;
 }
 
-.platform-switch-toggle[aria-expanded="true"] .platform-chevron {
+.platform-switch-toggle[aria-expanded='true'] .platform-chevron {
     transform: rotate(180deg);
 }
 
@@ -60,7 +62,7 @@
     position: absolute;
     top: calc(100% + 0.6rem);
     right: 0;
-    width: 260px;
+    width: min(260px, 100vw - 2rem);
     padding: 0.45rem;
     border: 1px solid rgba(255, 255, 255, 0.18);
     border-radius: 18px;
@@ -94,7 +96,7 @@
 }
 
 .platform-option:hover,
-.platform-option[aria-checked="true"] {
+.platform-option[aria-checked='true'] {
     background: rgba(116, 179, 246, 0.16);
 }
 
@@ -163,7 +165,7 @@
 }
 
 @media (max-width: 600px) {
-    .platform-switch {
+    .battle-controls {
         top: 0.85rem;
         right: 0.85rem;
     }
@@ -171,5 +173,21 @@
     .platform-switch-toggle {
         min-width: 92px;
         height: 50px;
+    }
+}
+
+.language-switch {
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 999px;
+    color: #fff;
+    background: transparent;
+    padding: 0.6rem;
+    cursor: pointer;
+    backdrop-filter: blur(12px);
+    font: inherit;
+    font-weight: 700;
+
+    option {
+        background: #102f54;
     }
 }

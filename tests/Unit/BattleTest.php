@@ -5,9 +5,13 @@ declare(strict_types=1);
 namespace AchievementBattle\Tests;
 
 use AchievementBattle\AchievementPoints;
+use AchievementBattle\Admin\Dto\Preferences;
+use AchievementBattle\Admin\Enum\Setting;
 use AchievementBattle\Admin\Settings;
-use AchievementBattle\Api\SubscriptionRequest;
+use AchievementBattle\Battle\Dto\SteamSync;
 use AchievementBattle\CacheRepository;
+use AchievementBattle\Notification\Dto\Request\KeysRequest;
+use AchievementBattle\Notification\Dto\Request\SubscriptionRequest;
 use AchievementBattle\Notification\Publisher;
 use AchievementBattle\Notification\UnlockLedger;
 use Doctrine\DBAL\Connection;
@@ -78,17 +82,47 @@ final class BattleTest extends TestCase
     {
         $settings = new Settings($this->store, 'testing');
         $key = bin2hex(random_bytes(16));
-        $settings->save(['STEAM_API_KEY' => $key]);
+        $preferences = new Preferences();
+        $preferences->apiKey = $key;
+        $settings->save($preferences);
         self::assertNotSame($key, $this->store->read('preferences')['STEAM_API_KEY']);
-        self::assertSame($key, $settings->values()['STEAM_API_KEY']);
+        self::assertSame($key, $settings->load()->apiKey);
     }
 
     public function testPushRequiresTrustedOrigin(): void
     {
         $this->expectException(BadRequestHttpException::class);
-        new SubscriptionRequest('https://fcm.googleapis.com.example.org/test', [
-            'p256dh' => str_repeat('a', 87), 'auth' => str_repeat('a', 22),
-        ]);
+        new SubscriptionRequest(
+            'https://fcm.googleapis.com.example.org/test',
+            new KeysRequest(str_repeat('a', 87), str_repeat('a', 22)),
+        );
+    }
+
+    public function testEverySettingAcceptsItsDefaultAndBounds(): void
+    {
+        foreach (Setting::cases() as $setting) {
+            $limits = $setting->limits();
+            foreach ([$limits->min, $limits->default, $limits->max] as $value) {
+                self::assertEquals($value, $setting->parse((string) $value));
+            }
+        }
+    }
+
+    public function testConcurrencyCannotBeFractional(): void
+    {
+        $this->expectException(BadRequestHttpException::class);
+        Setting::SteamConcurrency->parse('2.5');
+    }
+
+    public function testCooldownKeepsTheOriginalProgress(): void
+    {
+        $sync = new SteamSync(initial_complete: false, pending_games: 3);
+        $limited = $sync->withCooldown(120);
+        self::assertFalse($sync->rate_limited);
+        self::assertTrue($limited->rate_limited);
+        self::assertSame(120, $limited->rate_limited_until);
+        self::assertFalse($limited->initial_complete);
+        self::assertSame(3, $limited->pending_games);
     }
 
     public function testRarityAndCompletion(): void
