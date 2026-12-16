@@ -4,29 +4,29 @@ declare(strict_types=1);
 
 namespace AchievementBattle\Battle\Dto;
 
-final class Snapshot
+use AchievementBattle\Shared\Dto\StoredRecord;
+
+final class Snapshot implements StoredRecord
 {
-    /** @var array<string, list<array<string,mixed>>> */
+    /** @var array<string,list<MonthScore>> */
     public array $platform_monthly_histories = [];
     public ?ScoreSettings $score_settings = null;
     public ?PlayStationSync $playstation_sync = null;
 
-    /**
-     * @param list<Player> $players
-     * @param list<array<string,mixed>> $shared_games
-     * @param list<array<string,mixed>> $excluded_games
-     * @param list<array<string,mixed>> $monthly_history
-     */
     public function __construct(
+        /** @var list<Player> */
         public array $players,
-        public ?string $generated_at = null,
         public ?Competition $competition = null,
-        public ?SteamSync $sync = null,
-        public array $shared_games = [],
+        /** @var list<ExcludedGame> */
         public array $excluded_games = [],
-        public ?string $score_signature = null,
+        public ?string $generated_at = null,
         public ?Month $monthly_competition = null,
+        /** @var list<MonthScore> */
         public array $monthly_history = [],
+        public ?string $score_signature = null,
+        /** @var list<SharedGame> */
+        public array $shared_games = [],
+        public ?SteamSync $sync = null,
     ) {
     }
 }

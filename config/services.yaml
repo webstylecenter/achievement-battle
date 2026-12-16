@@ -6,6 +6,4 @@ services:
             string $rootDirectory: '%kernel.project_dir%'
     AchievementBattle\:
         resource: ../src/
-        exclude: ['../src/Entity/', '../src/Kernel.php', '../src/AchievementPoints.php', '../src/*/Dto/', '../src/*/Enum/']
-    AchievementBattle\SteamApiClient:
-        factory: ['@AchievementBattle\AppConfig', steamClient]
+        exclude: ['../src/Entity/', '../src/Kernel.php', '../src/Service/AchievementPoints.php', '../src/*/Dto/', '../src/*/Enum/']

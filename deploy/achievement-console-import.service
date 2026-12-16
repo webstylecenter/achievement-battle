@@ -5,8 +5,8 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
-User=peter
-WorkingDirectory=/home/peter/domains/achievement
+User=achievement
+WorkingDirectory=/srv/achievement
 ExecStart=/usr/bin/php bin/console battle:sync playstation
 UMask=0077
 NoNewPrivileges=true

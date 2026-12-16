@@ -9,9 +9,9 @@ use Symfony\Component\HttpFoundation\File\UploadedFile;
 final readonly class GameRequest
 {
     public function __construct(
+        public ?UploadedFile $cover = null,
         public bool $ignored = false,
         public bool $reset = false,
-        public ?UploadedFile $cover = null,
     ) {
     }
 }

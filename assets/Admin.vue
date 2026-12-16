@@ -81,10 +81,10 @@ async function save(form) {
             <h2>{{ t('images') }}</h2>
             <p>{{ t('imageInfo') }}</p>
             <div class="fields">
-                <div v-for="{ url, key } in config.portraits" :key="key">
+                <div v-for="{ url, key, name } in config.portraits" :key="key">
                     <img :src="url" alt="" />
                     <label
-                        >{{ key
+                        >{{ name
                         }}<input
                             type="file"
                             :name="'portrait_' + key"

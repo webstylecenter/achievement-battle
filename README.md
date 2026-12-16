@@ -37,11 +37,11 @@ ddev quality
 ddev npm run watch
 ```
 
-DDEV uses PHP 8.5, MariaDB 10.11 and Node 24. Its URL is `mysql://db:db@db:3306/db?serverVersion=10.11.0-MariaDB&charset=utf8mb4`. The scripts also expose `ddev phpstan` and `ddev battle list battle`.
+DDEV uses PHP 8.6, MariaDB 10.11 and Node 24. Its URL is `mysql://db:db@db:3306/db?serverVersion=10.11.0-MariaDB&charset=utf8mb4`. The scripts also expose `ddev phpstan` and `ddev battle list battle`.
 
 ## Production installation
 
-Use PHP 8.5 or newer with FPM and CLI, Composer 2, Node 24 and npm. Enable curl, GD with WebP, sodium, OpenSSL, mbstring, intl, XML and the appropriate PDO extension. Set PHP `upload_max_filesize` to at least 5M and `post_max_size` above 10M. Configure a dedicated database and account. Use a fresh release directory with a persistent `public/uploads` and `var/import`. Keep `var/cache` release-local. Allow the web process to write uploads and Symfony cache, and the sync account to write the import directory. Keep secrets out of `public`.
+Use PHP 8.6 or newer with FPM and CLI, Composer 2, Node 24 and npm. Enable curl, GD with WebP, sodium, OpenSSL, mbstring, intl, XML and the appropriate PDO extension. Set PHP `upload_max_filesize` to at least 5M and `post_max_size` above 10M. Configure a dedicated database and account. Use a fresh release directory with a persistent `public/uploads` and `var/import`. Keep `var/cache` release-local. Allow the web process to write uploads and Symfony cache, and the sync account to write the import directory. Keep secrets out of `public`.
 
 ```bash
 umask 027
@@ -78,7 +78,7 @@ location / { try_files $uri /index.php$is_args$args; }
 location = /index.php {
     include fastcgi_params;
     fastcgi_param SCRIPT_FILENAME $realpath_root/index.php;
-    fastcgi_pass unix:/run/php/php8.5-fpm.sock;
+    fastcgi_pass unix:/run/php/php8.6-fpm.sock;
 }
 location ~ \.php$ { return 404; }
 ```
@@ -130,37 +130,11 @@ npm run build
 
 GitHub Actions runs on pull requests and pushes to main. Chromium integration tests change settings and upload a cover. Run them in a disposable checkout with a separate database as shown in `.github/workflows/quality.yml`. Never import test fixtures into production.
 
-## Competition start date
+## Players and competition start date
 
-The default is all time. To use the creation date of Florian's Steam account, set the following in `config/config.php`.
+Update the two `PlayerConfig` instances in `config/config.php`. Preserve each existing `key` during upgrades. Steam history, notifications and PlayStation imports use these identifiers. Change `displayName` and `shortName` freely. The first entry appears on the left and the second on the right. When migrating an old array configuration, copy the individual values into the new objects before importing your records.
 
-```php
-'achievement_start' => [
-    'mode' => 'player_created',
-    'player_key' => 'florian',
-    'date' => null,
-],
-```
-
-The all-time configuration uses these values.
-
-```php
-'achievement_start' => [
-    'mode' => 'all_time',
-    'player_key' => null,
-    'date' => null,
-],
-```
-
-For a fixed date, use the following configuration.
-
-```php
-'achievement_start' => [
-    'mode' => 'date',
-    'player_key' => null,
-    'date' => '2024-01-01',
-],
-```
+The default `BattleConfig` mode is `all_time`. To start at a player's Steam registration, supply `mode: 'player_created'` and `playerKey: 'left'`, replacing `left` with the configured key. For a fixed date use `date: '2024-01-01'` and `mode: 'date'`. Monthly boundaries in the API are Unix timestamps in seconds, with an exclusive end at the next Amsterdam midnight on the first day of a month.
 
 With a start date enabled, the main score counts only achievements whose Steam unlock timestamp is on or after that date. Lifetime totals after exclusions remain visible lower on the page.
 

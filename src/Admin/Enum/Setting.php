@@ -28,21 +28,21 @@ enum Setting: string
     public function limits(): Limits
     {
         return match ($this) {
-            self::SteamConcurrency => new Limits(1, 6, 2),
-            self::SteamBatchDelayMs => new Limits(0, 5000, 350),
-            self::SteamRetryCount => new Limits(1, 8, 5),
-            self::SteamMaxGamesPerRun => new Limits(1, 100, 20),
-            self::SteamRateLimitCooldownSeconds => new Limits(60, 86400, 1800),
+            self::SteamConcurrency => new Limits(2, 6, 1),
+            self::SteamBatchDelayMs => new Limits(350, 5000, 0),
+            self::SteamRetryCount => new Limits(5, 8, 1),
+            self::SteamMaxGamesPerRun => new Limits(20, 100, 1),
+            self::SteamRateLimitCooldownSeconds => new Limits(1800, 86400, 60),
             self::SteamFailuresBeforeSkip => new Limits(1, 10, 1),
-            self::SteamUnavailableRetrySeconds => new Limits(3600, 2592000, 86400),
-            self::RarityCacheMaxAgeSeconds => new Limits(3600, 31536000, 604800),
-            self::ScoreBasePoints => new Limits(0, 1000000, 10),
-            self::ScoreSizeThreshold => new Limits(1, 1000000, 30),
-            self::ScoreSizeExponent => new Limits(0, 10, 1.5),
-            self::ScoreRarityWeight => new Limits(0, 100, 1),
-            self::ScoreRarityFloorPercent => new Limits(0.000001, 100, 0.1),
-            self::ScoreCompletionBonusPercent => new Limits(0, 1000, 25),
-            self::ScoreRareThresholdPercent => new Limits(0, 100, 10),
+            self::SteamUnavailableRetrySeconds => new Limits(86400, 2592000, 3600),
+            self::RarityCacheMaxAgeSeconds => new Limits(604800, 31536000, 3600),
+            self::ScoreBasePoints => new Limits(10, 1000000, 0),
+            self::ScoreSizeThreshold => new Limits(30, 1000000, 1),
+            self::ScoreSizeExponent => new Limits(1.5, 10, 0),
+            self::ScoreRarityWeight => new Limits(1, 100, 0),
+            self::ScoreRarityFloorPercent => new Limits(0.1, 100, 0.000001),
+            self::ScoreCompletionBonusPercent => new Limits(25, 1000, 0),
+            self::ScoreRareThresholdPercent => new Limits(10, 100, 0),
         };
     }
 
@@ -51,7 +51,10 @@ enum Setting: string
         return str_starts_with($this->value, 'SCORE_');
     }
 
-    public function parse(string $value): int|float
+    /**
+     * @throws \Symfony\Component\HttpKernel\Exception\BadRequestHttpException
+     */
+    public function parse(string $value): float
     {
         $number = filter_var($value, $this->decimal() ? FILTER_VALIDATE_FLOAT : FILTER_VALIDATE_INT);
         $limits = $this->limits();
@@ -62,6 +65,6 @@ enum Setting: string
             throw new BadRequestHttpException('Invalid ' . $this->value);
         }
 
-        return $number;
+        return (float) $number;
     }
 }

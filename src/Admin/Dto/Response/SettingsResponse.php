@@ -11,12 +11,12 @@ final readonly class SettingsResponse
      * @param list<PortraitResponse> $portraits
      */
     public function __construct(
-        public string $language,
         public array $fields,
-        public array $portraits,
         public bool $hasKey,
-        public string $token,
+        public string $language,
         public string $logout,
+        public array $portraits,
+        public string $token,
     ) {
     }
 }

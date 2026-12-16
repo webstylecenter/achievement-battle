@@ -23,7 +23,11 @@ final readonly class GameCollectionProvider implements ProviderInterface
     ) {
     }
 
-    /** @return list<GameResponse> */
+    /**
+     * @return list<GameResponse>
+     * @throws \Doctrine\DBAL\Exception
+     * @throws \LogicException
+     */
     #[Override]
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): array
     {

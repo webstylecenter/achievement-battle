@@ -1,10 +1,10 @@
 <script setup>
 import { t } from '../i18n'
 import { numberFormatter, wholeNumber } from '../battle'
-defineProps(['player', 'progress', 'platform', 'since', 'maximum'])
+defineProps(['side', 'player', 'progress', 'platform', 'since', 'maximum'])
 </script>
 <template>
-    <article class="fighter" :data-player="player.key">
+    <article class="fighter" :data-player="side">
         <div class="fighter-top">
             <img class="avatar" :src="player.avatar" :alt="player.name" />
             <div>

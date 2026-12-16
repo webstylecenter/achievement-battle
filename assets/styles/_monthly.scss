@@ -99,11 +99,11 @@
 }
 
 .monthly-score-left strong {
-    color: var(--peter);
+    color: var(--left);
 }
 
 .monthly-score-right strong {
-    color: var(--florian);
+    color: var(--right);
 }
 
 .monthly-track {
@@ -127,14 +127,14 @@
 .monthly-fill-left {
     left: 0;
     border-radius: 999px 0 0 999px;
-    background: linear-gradient(90deg, rgba(75, 188, 255, 0.6), var(--peter));
+    background: linear-gradient(90deg, rgba(75, 188, 255, 0.6), var(--left));
     box-shadow: 8px 0 24px rgba(75, 188, 255, 0.22);
 }
 
 .monthly-fill-right {
     right: 0;
     border-radius: 0 999px 999px 0;
-    background: linear-gradient(90deg, var(--florian), rgba(255, 107, 154, 0.62));
+    background: linear-gradient(90deg, var(--right), rgba(255, 107, 154, 0.62));
     box-shadow: -8px 0 24px rgba(255, 107, 154, 0.2);
 }
 
@@ -273,13 +273,13 @@
     font-size: 0.9rem;
 }
 
-.period-history-peter {
-    color: var(--peter);
+.period-history-left {
+    color: var(--left);
     text-align: right;
 }
 
-.period-history-florian {
-    color: var(--florian);
+.period-history-right {
+    color: var(--right);
     text-align: left;
 }
 
@@ -300,12 +300,12 @@
 
 .period-history-meter-left {
     left: 0;
-    background: var(--peter);
+    background: var(--left);
 }
 
 .period-history-meter-right {
     right: 0;
-    background: var(--florian);
+    background: var(--right);
 }
 
 .period-history-empty {

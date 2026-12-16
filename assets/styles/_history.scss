@@ -38,8 +38,8 @@
 .history-period button:hover { color: var(--text); }
 .history-period button[aria-pressed="true"] { background: #335679; color: var(--text); }
 .history-legend { justify-content: flex-start; flex-wrap: wrap; margin-bottom: 1rem; }
-.history-player:first-child, .history-series .side-0 { color: var(--peter); }
-.history-player:last-child, .history-series .side-1 { color: var(--florian); }
+.history-player:first-child, .history-series .side-0 { color: var(--left); }
+.history-player:last-child, .history-series .side-1 { color: var(--right); }
 .history-chart {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);

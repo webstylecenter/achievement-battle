@@ -7,9 +7,9 @@ namespace AchievementBattle\Admin\Dto;
 final readonly class Limits
 {
     public function __construct(
-        public int|float $min,
+        public float $default,
         public int $max,
-        public int|float $default,
+        public float $min,
     ) {
     }
 }

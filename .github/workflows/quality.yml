@@ -9,17 +9,13 @@ permissions:
 
 jobs:
   backend:
-    name: PHP ${{ matrix.php }} · analysis and tests
+    name: PHP 8.6 · analysis and tests
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        php: ['8.5', '8.6']
     steps:
       - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
         with:
-          php-version: ${{ matrix.php }}
+          php-version: '8.6'
           extensions: curl, gd, intl, mbstring, pdo_sqlite, sodium, xml
           coverage: none
       - run: composer validate --strict
@@ -62,7 +58,7 @@ jobs:
           cache: npm
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
         with:
-          php-version: '8.5'
+          php-version: '8.6'
           extensions: curl, gd, intl, mbstring, pdo_mysql, sodium, xml
           coverage: none
       - run: composer install --prefer-dist --no-interaction --no-progress --no-dev

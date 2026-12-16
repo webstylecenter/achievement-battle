@@ -5,33 +5,30 @@ declare(strict_types=1);
 use AchievementBattle\Battle\Dto\Player;
 use AchievementBattle\Battle\Dto\Snapshot;
 use AchievementBattle\Battle\Dto\SteamSync;
+use AchievementBattle\Service\PlaytimeHistory;
+use AchievementBattle\Tests\TestDatabase;
 
-use AchievementBattle\CacheRepository;
-use AchievementBattle\PlaytimeHistory;
 
 require dirname(__DIR__) . '/vendor/autoload.php';
+require __DIR__ . '/TestDatabase.php';
 
-$db = Doctrine\DBAL\DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
-$db->executeStatement('CREATE TABLE battle_record (record_id TEXT PRIMARY KEY, payload TEXT, modified INTEGER)');
-$publisher = new AchievementBattle\Notification\Publisher($db, '', '', '', '', '');
-$ledger = new AchievementBattle\Notification\UnlockLedger($db, $publisher);
-$history = new PlaytimeHistory(new CacheRepository($db, $ledger));
+$history = new PlaytimeHistory((new TestDatabase())->store);
 
 function snapshot(int $timestamp, int $minutes, int $achievements): Snapshot
 {
     return new Snapshot(
         generated_at: gmdate(DATE_ATOM, $timestamp),
-        sync: new SteamSync(complete: true),
         players: [new Player(
-            key: 'peter',
-            steam_id: '123',
-            playtime_minutes: $minutes,
+            key: 'left',
             lifetime_achievement_count: $achievements,
+            playtime_minutes: $minutes,
+            steam_id: '123',
         )],
+        sync: new SteamSync(complete: true),
     );
 }
 
-function check(mixed $expected, Snapshot $result): void
+function check(?float $expected, Snapshot $result): void
 {
     if (($result->players[0]->weekly_achievements_per_hour ?? null) !== $expected) {
         throw new RuntimeException('Unexpected weekly achievement rate.');

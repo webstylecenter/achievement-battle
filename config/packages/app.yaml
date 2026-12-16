@@ -13,8 +13,6 @@ framework:
     router: { utf8: true }
 doctrine:
     dbal:
-        # These tables are maintained by DBAL migrations, outside the ORM.
-        schema_filter: '~^(?!(battle_record|battle_unlock|push_subscription)$)~'
         url: '%env(resolve:DATABASE_URL)%'
     orm:
         mappings:
@@ -61,3 +59,7 @@ security:
     access_control:
         - { path: ^/admin/login$, roles: PUBLIC_ACCESS }
         - { path: '^/(admin|api/admin)', roles: ROLE_ADMIN }
+
+when@test:
+    framework:
+        test: true

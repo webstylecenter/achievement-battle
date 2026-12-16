@@ -27,6 +27,9 @@ final class UploadDenormalizer implements DenormalizerInterface
         return $type === UploadedFile::class;
     }
 
+    /**
+     * @throws \Symfony\Component\Serializer\Exception\NotNormalizableValueException
+     */
     #[Override]
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): UploadedFile
     {

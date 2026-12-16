@@ -8,6 +8,9 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 final readonly class SubscriptionRequest
 {
+    /**
+     * @throws \Symfony\Component\HttpKernel\Exception\BadRequestHttpException
+     */
     public function __construct(public string $endpoint, public KeysRequest $keys)
     {
         if (

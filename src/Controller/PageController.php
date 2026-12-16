@@ -12,6 +12,9 @@ use Symfony\Component\Security\Http\Authentication\AuthenticationUtils;
 
 final class PageController extends AbstractController
 {
+    /**
+     * @throws \InvalidArgumentException
+     */
     #[Route('/', methods: ['GET'])]
     #[Route('/admin/', methods: ['GET'])]
     #[Route('/notifications', methods: ['GET'])]
@@ -22,10 +25,13 @@ final class PageController extends AbstractController
         return new Response($page ?: 'Run npm run build', $page ? 200 : 503, ['Cache-Control' => 'no-store']);
     }
 
+    /**
+     * @throws \InvalidArgumentException
+     */
     #[Route('/admin/login', name: 'login', methods: ['GET', 'POST'])]
     public function login(
-        CsrfTokenManagerInterface $csrf,
         AuthenticationUtils $auth,
+        CsrfTokenManagerInterface $csrf,
         string $rootDirectory,
     ): Response {
         $page = $this->page($rootDirectory);

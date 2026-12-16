@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace AchievementBattle\Admin\Processor;
 
 use AchievementBattle\Admin\Dto\Request\SettingsRequest;
-use AchievementBattle\Admin\EditGuard;
 use AchievementBattle\Admin\Mapper\SettingsMapper;
-use AchievementBattle\Admin\Settings;
+use AchievementBattle\Service\EditGuard;
+use AchievementBattle\Service\Settings;
 use AchievementBattle\Shared\Dto\Response\StatusResponse;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
@@ -18,12 +18,21 @@ final readonly class SettingsProcessor implements ProcessorInterface
 {
     public function __construct(
         private EditGuard $guard,
-        private Settings $settings,
         private SettingsMapper $mapper,
+        private Settings $settings,
     ) {
     }
 
-    /** @param SettingsRequest $data */
+    /**
+     * @param SettingsRequest $data
+     * @throws \Doctrine\DBAL\Exception
+     * @throws \JsonException
+     * @throws \Random\RandomException
+     * @throws \RuntimeException
+     * @throws \SodiumException
+     * @throws \Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException
+     * @throws \Symfony\Component\HttpKernel\Exception\BadRequestHttpException
+     */
     #[Override]
     public function process(
         mixed $data,
@@ -33,7 +42,7 @@ final readonly class SettingsProcessor implements ProcessorInterface
     ): StatusResponse {
         $this->guard->check();
         $preferences = $this->settings->load();
-        $this->mapper->apply($data, $preferences);
+        $this->mapper->apply($preferences, $data);
         $this->settings->save($preferences);
 
         return new StatusResponse();

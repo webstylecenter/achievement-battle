@@ -6,6 +6,7 @@ namespace AchievementBattle\Shared\Serializer;
 
 use AchievementBattle\Admin\Enum\Setting;
 use Override;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Serializer\Encoder\DecoderInterface;
 use Symfony\Component\Serializer\Exception\NotEncodableValueException;
@@ -22,7 +23,12 @@ final readonly class MultipartDecoder implements DecoderInterface
         return $format === 'multipart';
     }
 
-    /** @return array<string,mixed> */
+    /**
+     * @return array<string,bool|float|int|string|UploadedFile>
+     * @throws \Symfony\Component\HttpFoundation\Exception\BadRequestException
+     * @throws \Symfony\Component\HttpKernel\Exception\BadRequestHttpException
+     * @throws \Symfony\Component\Serializer\Exception\NotEncodableValueException
+     */
     #[Override]
     public function decode(string $data, string $format, array $context = []): array
     {
@@ -34,6 +40,7 @@ final readonly class MultipartDecoder implements DecoderInterface
             }
             $setting = Setting::tryFrom($name);
             $fields[$name] = match (true) {
+                $setting !== null && !$setting->decimal() => (int) $setting->parse($raw),
                 $setting !== null => $setting->parse($raw),
                 $name === 'ignored', $name === 'reset', str_starts_with($name, 'reset_portrait_')
                     => filter_var($raw, FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE)
@@ -43,9 +50,13 @@ final readonly class MultipartDecoder implements DecoderInterface
         }
 
         foreach ($request->files->all() as $name => $file) {
-            if (is_string($name) && $file !== null) {
-                $fields[$name] = $file;
+            if ($file === null) {
+                continue;
             }
+            if (!is_string($name) || !$file instanceof UploadedFile) {
+                throw new NotEncodableValueException('Expected a single file.');
+            }
+            $fields[$name] = $file;
         }
 
         return $fields;

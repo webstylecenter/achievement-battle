@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace AchievementBattle\Battle\Provider;
 
-use AchievementBattle\BattleApplicationService;
 use AchievementBattle\Battle\Dto\Response\BattleResponse;
 use AchievementBattle\Battle\Mapper\BattleMapper;
-use AchievementBattle\ConsoleAchievementService;
-use AchievementBattle\MonthlyBattleService;
+use AchievementBattle\Repositories\GameRepository;
+use AchievementBattle\Service\BattleApplicationService;
+use AchievementBattle\Service\ConsoleAchievementService;
+use AchievementBattle\Service\MonthlyBattleService;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
 use Override;
@@ -19,17 +20,28 @@ final readonly class BattleProvider implements ProviderInterface
 {
     public function __construct(
         private BattleApplicationService $battle,
-        private MonthlyBattleService $monthly,
         private ConsoleAchievementService $console,
+        private GameRepository $games,
         private BattleMapper $mapper,
+        private MonthlyBattleService $monthly,
     ) {
     }
 
+    /**
+     * @throws \DateMalformedStringException
+     * @throws \Doctrine\DBAL\Exception
+     * @throws \JsonException
+     * @throws \RuntimeException
+     * @throws \Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException
+     * @throws \Symfony\Component\Serializer\Exception\ExceptionInterface
+     */
     #[Override]
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): BattleResponse
     {
         $snapshot = $this->battle->cachedSnapshot() ?? throw new ServiceUnavailableHttpException();
 
-        return $this->mapper->response($this->console->enrich($this->monthly->enrich($snapshot)));
+        $snapshot = $this->monthly->enrich($snapshot);
+
+        return $this->mapper->response($this->games->covers(), $this->console->enrich($snapshot));
     }
 }

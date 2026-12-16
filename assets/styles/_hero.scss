@@ -166,12 +166,12 @@ h1 {
     pointer-events: none;
 }
 
-.fighter[data-player="peter"] {
-    --fighter-color: var(--peter);
+.fighter[data-player="left"] {
+    --fighter-color: var(--left);
 }
 
-.fighter[data-player="florian"] {
-    --fighter-color: var(--florian);
+.fighter[data-player="right"] {
+    --fighter-color: var(--right);
 }
 
 .fighter-top {

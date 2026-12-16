@@ -4,7 +4,7 @@
     "type": "project",
     "license": "proprietary",
     "require": {
-        "php": "^8.5",
+        "php": "^8.6",
         "ext-curl": "*",
         "ext-json": "*",
         "symfony/console": "8.2.*",
@@ -29,7 +29,8 @@
         "ext-sodium": "*",
         "minishlink/web-push": "^10",
         "symfony/mercure": "^0.7",
-        "symfony/expression-language": "8.2.*"
+        "symfony/expression-language": "8.2.*",
+        "phpdocumentor/reflection-docblock": "^5.6"
     },
     "require-dev": {
         "phpstan/phpstan": "^2.1",

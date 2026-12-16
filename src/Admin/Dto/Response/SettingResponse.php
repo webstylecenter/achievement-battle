@@ -10,10 +10,10 @@ use AchievementBattle\Admin\Enum\Setting;
 final readonly class SettingResponse
 {
     public function __construct(
-        public Setting $key,
-        public int|float $value,
-        public Limits $limits,
         public bool $decimal,
+        public Setting $key,
+        public Limits $limits,
+        public float $value,
     ) {
     }
 }

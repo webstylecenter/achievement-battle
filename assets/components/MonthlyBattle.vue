@@ -21,7 +21,7 @@ const rows = computed(() =>
         const scores = props.players.map((p) => row.players[p.key] ?? 0)
         return {
             scores,
-            label: historyMonthFormatter.format(new Date(row.starts_at)),
+            label: historyMonthFormatter.format(new Date(row.starts_at * 1000)),
             percent: battleLeftPercentage(...scores),
         }
     }),
@@ -35,8 +35,8 @@ const rows = computed(() =>
                 <h2 id="monthly-title">{{ t('thisMonth') }}</h2>
             </div>
             <span class="monthly-range" id="monthly-range"
-                >{{ dayFormatter.format(new Date(month.starts_at)) }} –
-                {{ dayFormatter.format(new Date(Date.parse(month.ends_at) - 1)) }}</span
+                >{{ dayFormatter.format(new Date(month.starts_at * 1000)) }} –
+                {{ dayFormatter.format(new Date(month.ends_at * 1000 - 1)) }}</span
             >
         </div>
 
@@ -93,7 +93,7 @@ const rows = computed(() =>
                 <div v-for="row in rows" :key="row.label" class="period-history-row">
                     <span class="period-history-date">{{ row.label }}</span>
                     <div class="period-history-scores">
-                        <strong class="period-history-peter">{{
+                        <strong class="period-history-left">{{
                             numberFormatter.format(row.scores[0])
                         }}</strong>
                         <span class="period-history-meter" aria-hidden="true">
@@ -105,7 +105,7 @@ const rows = computed(() =>
                                 class="period-history-meter-right"
                                 :style="{ width: 100 - row.percent + '%' }"
                             ></span> </span
-                        ><strong class="period-history-florian">{{
+                        ><strong class="period-history-right">{{
                             numberFormatter.format(row.scores[1])
                         }}</strong>
                     </div>

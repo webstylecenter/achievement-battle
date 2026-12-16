@@ -7,9 +7,9 @@ namespace AchievementBattle\Notification\Dto;
 final readonly class Unlock
 {
     public function __construct(
-        public string $player,
         public string $achievement,
         public string $game,
+        public string $player,
     ) {
     }
 }

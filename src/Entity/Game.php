@@ -6,18 +6,26 @@ namespace AchievementBattle\Entity;
 
 use Doctrine\ORM\Mapping as ORM;
 
-#[ORM\Entity]
+#[ORM\Entity(repositoryClass: \AchievementBattle\Repositories\GameRepository::class)]
 #[ORM\Table(name: 'game')]
 class Game
 {
     #[ORM\Column(nullable: true)]
     public ?string $cover = null;
 
-    #[ORM\Column(nullable: true)]
-    public ?bool $missing = null;
+    #[ORM\Column(options: ['default' => false])]
+    public bool $checked = false;
+
+    #[ORM\Column(options: ['default' => false])]
+    public bool $missing = false;
 
     #[ORM\Column(options: ['default' => false])]
     public bool $ignored = false;
+
+    public function rename(string $name): void
+    {
+        $this->name = $name;
+    }
 
     public function __construct(
         #[ORM\Id, ORM\Column]

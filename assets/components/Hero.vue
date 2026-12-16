@@ -54,7 +54,7 @@ watch(
 )
 function launchConfetti(winnerKey) {
     const colors =
-        winnerKey === 'peter'
+        winnerKey === props.players[0]?.key
             ? ['#4bbcff', '#93dcff', '#ffd166', '#ffffff']
             : ['#ff6b9a', '#ffb0ca', '#ffd166', '#ffffff']
 
@@ -89,14 +89,14 @@ function launchConfetti(winnerKey) {
             <div class="portrait-panel portrait-panel-left">
                 <img
                     id="left-portrait"
-                    :src="players[0]?.fighter_image || '/assets/fighters/peter.webp'"
+                    :src="players[0]?.fighter_image || '/assets/fighters/left.webp'"
                     alt=""
                 />
             </div>
             <div class="portrait-panel portrait-panel-right">
                 <img
                     id="right-portrait"
-                    :src="players[1]?.fighter_image || '/assets/fighters/florian.webp'"
+                    :src="players[1]?.fighter_image || '/assets/fighters/right.webp'"
                     alt=""
                 />
             </div>
@@ -105,7 +105,7 @@ function launchConfetti(winnerKey) {
         <div class="hero-backdrop"></div>
         <div class="hero-content">
             <p class="eyebrow">Achievement Battle</p>
-            <h1 id="battle-title">Peter vs Florian</h1>
+            <h1 id="battle-title">{{ players.map(player => player.short_name || player.name).join(' vs ') }}</h1>
             <p class="hero-intro">{{ t('intro') }}</p>
             <p class="competition-note" id="competition-note">{{ data ? competitionNote : '' }}</p>
 
@@ -126,6 +126,7 @@ function launchConfetti(winnerKey) {
                 <template v-else v-for="(player, i) in players" :key="player.key">
                     <div v-if="i === 1" class="versus">VS</div>
                     <Fighter
+                        :side="i === 0 ? 'left' : 'right'"
                         :player="player"
                         :progress="progress"
                         :platform="platform"

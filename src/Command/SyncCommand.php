@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace AchievementBattle\Command;
 
-use AchievementBattle\BattleApplicationService;
-use AchievementBattle\CacheRepository;
-use AchievementBattle\JsonRecord;
+use AchievementBattle\Service\BattleApplicationService;
+use AchievementBattle\Service\RecordStore;
 use RuntimeException;
 use Symfony\Component\Console\Attribute\Argument;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -20,16 +19,31 @@ final readonly class SyncCommand
 {
     public function __construct(
         private BattleApplicationService $battle,
-        private CacheRepository $cache,
+        private RecordStore $cache,
         private LockFactory $locks,
         private string $rootDirectory,
     ) {
     }
 
+    /**
+     * @throws \DateMalformedStringException
+     * @throws \Doctrine\DBAL\Exception
+     * @throws \JsonException
+     * @throws \RuntimeException
+     * @throws \Symfony\Component\Lock\Exception\LockAcquiringException
+     * @throws \Symfony\Component\Lock\Exception\LockConflictedException
+     * @throws \Symfony\Component\Process\Exception\InvalidArgumentException
+     * @throws \Symfony\Component\Process\Exception\LogicException
+     * @throws \Symfony\Component\Process\Exception\RuntimeException
+     * @throws \Symfony\Component\Serializer\Exception\ExceptionInterface
+     * @throws \Symfony\Contracts\HttpClient\Exception\ClientExceptionInterface
+     * @throws \Symfony\Contracts\HttpClient\Exception\RedirectionExceptionInterface
+     * @throws \Symfony\Contracts\HttpClient\Exception\ServerExceptionInterface
+     */
     public function __invoke(
         SymfonyStyle $io,
-        #[Argument] string $platform = 'steam',
         #[Option('Use the locally generated console-achievements.json')] bool $offline = false,
+        #[Argument] string $platform = 'steam',
     ): int {
         $lock = $this->locks->createLock('battle-sync');
         if (!$lock->acquire()) {
@@ -57,11 +71,10 @@ final readonly class SyncCommand
 
         $file = $this->rootDirectory . '/var/import/console-achievements.json';
         $json = file_get_contents($file);
-        $data = is_string($json) ? JsonRecord::from(json_decode($json, true, 512, JSON_THROW_ON_ERROR)) : null;
-        if (!$data) {
-            throw new RuntimeException('Empty console import.');
+        if (!is_string($json)) {
+            throw new RuntimeException('Cannot read console import.');
         }
-        $this->cache->write('console-achievements', $data);
+        $this->cache->import($json, 'console-achievements');
         $io->success('PlayStation import complete.');
 
         return 0;

@@ -61,7 +61,7 @@ test('Admin login, CSRF, filters, settings and image override', async ({ page })
     await page.locator('input[type=search]').fill('Test game')
     await expect(page.locator('form.game')).toHaveCount(1)
     await expect(page.locator('form.game')).toContainText('Test game')
-    await page.locator('input[name=cover]').setInputFiles('public/assets/fighters/peter.webp')
+    await page.locator('input[name=cover]').setInputFiles('public/assets/fighters/left.webp')
     await page.locator('form.game button').click()
     await expect(page.locator('form.game img')).toHaveAttribute('src', /^\/uploads\//)
     const snapshot = (await (await page.request.get('/api/battle')).json()).snapshot
@@ -79,11 +79,11 @@ test('A live unlock displays the player, achievement and game', async ({ page })
     await page.route('**/events?*', (route) =>
         route.fulfill({
             contentType: 'text/event-stream',
-            body: 'data: {"player":"Peter","achievement":"Second","game":"Test game"}\n\n',
+            body: 'data: {"player":"Left","achievement":"Second","game":"Test game"}\n\n',
         }),
     )
     await page.goto('/')
-    await expect(page.locator('.toasts article').first()).toHaveText('Peter unlocked Second · Test game')
+    await expect(page.locator('.toasts article').first()).toHaveText('Left unlocked Second · Test game')
 })
 
 for (const locale of ['de-AT', 'nl-NL']) {

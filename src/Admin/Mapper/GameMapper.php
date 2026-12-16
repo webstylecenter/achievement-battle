@@ -6,8 +6,8 @@ namespace AchievementBattle\Admin\Mapper;
 
 use AchievementBattle\Admin\Dto\Request\GameRequest;
 use AchievementBattle\Admin\Dto\Response\GameResponse;
-use AchievementBattle\Admin\Images;
 use AchievementBattle\Entity\Game;
+use AchievementBattle\Service\Images;
 
 final readonly class GameMapper
 {
@@ -17,10 +17,22 @@ final readonly class GameMapper
 
     public function response(Game $game): GameResponse
     {
-        return new GameResponse($game->id, $game->name, $game->ignored, $game->missing, $game->cover);
+        return new GameResponse(
+            checked: $game->checked,
+            cover: $game->cover,
+            id: $game->id,
+            ignored: $game->ignored,
+            missing: $game->missing,
+            name: $game->name,
+        );
     }
 
-    public function apply(GameRequest $request, Game $game): void
+    /**
+     * @throws \Random\RandomException
+     * @throws \RuntimeException
+     * @throws \Symfony\Component\HttpKernel\Exception\BadRequestHttpException
+     */
+    public function apply(Game $game, GameRequest $request): void
     {
         if ($request->cover !== null) {
             $game->cover = $this->images->store($request->cover);

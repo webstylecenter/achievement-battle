@@ -8,9 +8,9 @@
   "generated_at": "2026-12-13T10:00:00Z",
   "players": [
     {
-      "key": "peter",
-      "name": "Peter",
-      "steam_name": "peter",
+      "key": "left",
+      "name": "Left",
+      "steam_name": "left",
       "steam_id": "1",
       "avatar": "/assets/favicon.svg",
       "hours_played": 20,
@@ -31,9 +31,9 @@
       ]
     },
     {
-      "key": "florian",
-      "name": "Florian",
-      "steam_name": "florian",
+      "key": "right",
+      "name": "Right",
+      "steam_name": "right",
       "steam_id": "2",
       "avatar": "/assets/favicon.svg",
       "hours_played": 20,
@@ -61,12 +61,12 @@
       "achievement_total": 3,
       "last_played": 1797100000,
       "players": {
-        "peter": {
+        "left": {
           "unlocked": 1,
           "percentage": 33,
           "hours": 20
         },
-        "florian": {
+        "right": {
           "unlocked": 1,
           "percentage": 33,
           "hours": 20

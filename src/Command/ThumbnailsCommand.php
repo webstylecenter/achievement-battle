@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace AchievementBattle\Command;
 
-use AchievementBattle\Entity\Game;
-use Doctrine\ORM\EntityManagerInterface;
+use AchievementBattle\Repositories\GameRepository;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Attribute\Option;
 use Symfony\Component\Console\Style\SymfonyStyle;
@@ -15,13 +14,20 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 #[AsCommand('battle:thumbnails', 'Check Steam headers independently of uploaded covers')]
 final readonly class ThumbnailsCommand
 {
-    public function __construct(private EntityManagerInterface $em, private HttpClientInterface $http)
+    public function __construct(private GameRepository $games, private HttpClientInterface $http)
     {
     }
 
+    /**
+     * @throws \Doctrine\DBAL\Exception
+     * @throws \Symfony\Contracts\HttpClient\Exception\ClientExceptionInterface
+     * @throws \Symfony\Contracts\HttpClient\Exception\RedirectionExceptionInterface
+     * @throws \Symfony\Contracts\HttpClient\Exception\ServerExceptionInterface
+     * @throws \UnexpectedValueException
+     */
     public function __invoke(SymfonyStyle $io, #[Option] bool $all = false): int
     {
-        $games = $this->em->getRepository(Game::class)->findBy($all ? [] : ['missing' => null]);
+        $games = $this->games->forThumbnailCheck($all);
         $checked = 0;
         foreach ($games as $game) {
             $url = sprintf('https://cdn.akamai.steamstatic.com/steam/apps/%d/header.jpg', $game->id);
@@ -38,8 +44,9 @@ final readonly class ThumbnailsCommand
                 } else {
                     continue;
                 }
+                $game->checked = true;
                 ++$checked;
-                $this->em->flush();
+                $this->games->save();
             } catch (TransportExceptionInterface) {
                 continue;
             }

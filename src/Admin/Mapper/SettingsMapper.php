@@ -10,64 +10,87 @@ use AchievementBattle\Admin\Dto\Response\PortraitResponse;
 use AchievementBattle\Admin\Dto\Response\SettingResponse;
 use AchievementBattle\Admin\Dto\Response\SettingsResponse;
 use AchievementBattle\Admin\Enum\Setting;
-use AchievementBattle\Admin\Images;
-use AchievementBattle\AppConfig;
+use AchievementBattle\Service\AppConfig;
+use AchievementBattle\Service\Images;
 
 final readonly class SettingsMapper
 {
-    public function __construct(private Images $images)
+    public function __construct(private AppConfig $config, private Images $images)
     {
     }
 
-    public function response(AppConfig $config, string $token, string $logout): SettingsResponse
+    /**
+     * @throws \Symfony\Component\HttpKernel\Exception\BadRequestHttpException
+     */
+    public function response(string $logout, string $token): SettingsResponse
     {
         $fields = [];
         foreach (Setting::cases() as $key) {
-            $fields[] = new SettingResponse($key, $config->number($key), $key->limits(), $key->decimal());
+            $fields[] = new SettingResponse(
+                decimal: $key->decimal(),
+                key: $key,
+                limits: $key->limits(),
+                value: $this->config->number($key),
+            );
         }
 
         $portraits = [];
-        foreach ($config->players() as $player) {
-            $portraits[] = new PortraitResponse($player->key, $player->fighterImage);
+        foreach ($this->config->players() as $index => $player) {
+            $portraits[] = new PortraitResponse(
+                $index === 0 ? 'left' : 'right',
+                $player->displayName,
+                $player->fighterImage,
+            );
         }
 
         return new SettingsResponse(
-            $config->steamLanguage(),
-            $fields,
-            $portraits,
-            $config->steamApiKey() !== '',
-            $token,
-            $logout,
+            fields: $fields,
+            hasKey: $this->config->steamApiKey() !== '',
+            language: $this->config->steamLanguage(),
+            logout: $logout,
+            portraits: $portraits,
+            token: $token,
         );
     }
 
-    public function apply(SettingsRequest $request, Preferences $preferences): void
+    /**
+     * @throws \Random\RandomException
+     * @throws \RuntimeException
+     * @throws \Symfony\Component\HttpKernel\Exception\BadRequestHttpException
+     */
+    public function apply(Preferences $preferences, SettingsRequest $request): void
     {
         $preferences->language = $request->language;
         if ($request->apiKey !== '') {
             $preferences->apiKey = $request->apiKey;
         }
-        $preferences->set(Setting::SteamConcurrency, $request->steamConcurrency);
-        $preferences->set(Setting::SteamBatchDelayMs, $request->steamBatchDelayMs);
-        $preferences->set(Setting::SteamRetryCount, $request->steamRetryCount);
-        $preferences->set(Setting::SteamMaxGamesPerRun, $request->steamMaxGamesPerRun);
-        $preferences->set(Setting::SteamRateLimitCooldownSeconds, $request->steamRateLimitCooldownSeconds);
-        $preferences->set(Setting::SteamFailuresBeforeSkip, $request->steamFailuresBeforeSkip);
-        $preferences->set(Setting::SteamUnavailableRetrySeconds, $request->steamUnavailableRetrySeconds);
-        $preferences->set(Setting::RarityCacheMaxAgeSeconds, $request->rarityCacheMaxAgeSeconds);
-        $preferences->set(Setting::ScoreBasePoints, $request->scoreBasePoints);
-        $preferences->set(Setting::ScoreSizeThreshold, $request->scoreSizeThreshold);
-        $preferences->set(Setting::ScoreSizeExponent, $request->scoreSizeExponent);
-        $preferences->set(Setting::ScoreRarityWeight, $request->scoreRarityWeight);
-        $preferences->set(Setting::ScoreRarityFloorPercent, $request->scoreRarityFloorPercent);
-        $preferences->set(Setting::ScoreCompletionBonusPercent, $request->scoreCompletionBonusPercent);
-        $preferences->set(Setting::ScoreRareThresholdPercent, $request->scoreRareThresholdPercent);
+        $preferences->set($request->steamConcurrency, Setting::SteamConcurrency);
+        $preferences->set($request->steamBatchDelayMs, Setting::SteamBatchDelayMs);
+        $preferences->set($request->steamRetryCount, Setting::SteamRetryCount);
+        $preferences->set($request->steamMaxGamesPerRun, Setting::SteamMaxGamesPerRun);
+        $preferences->set($request->steamRateLimitCooldownSeconds, Setting::SteamRateLimitCooldownSeconds);
+        $preferences->set($request->steamFailuresBeforeSkip, Setting::SteamFailuresBeforeSkip);
+        $preferences->set($request->steamUnavailableRetrySeconds, Setting::SteamUnavailableRetrySeconds);
+        $preferences->set($request->rarityCacheMaxAgeSeconds, Setting::RarityCacheMaxAgeSeconds);
+        $preferences->set($request->scoreBasePoints, Setting::ScoreBasePoints);
+        $preferences->set($request->scoreSizeThreshold, Setting::ScoreSizeThreshold);
+        $preferences->set($request->scoreSizeExponent, Setting::ScoreSizeExponent);
+        $preferences->set($request->scoreRarityWeight, Setting::ScoreRarityWeight);
+        $preferences->set($request->scoreRarityFloorPercent, Setting::ScoreRarityFloorPercent);
+        $preferences->set($request->scoreCompletionBonusPercent, Setting::ScoreCompletionBonusPercent);
+        $preferences->set($request->scoreRareThresholdPercent, Setting::ScoreRareThresholdPercent);
 
-        if ($request->peter || $request->resetPeter) {
-            $preferences->portrait('peter', $request->peter ? $this->images->store($request->peter) : null);
+        if ($request->left || $request->resetLeft) {
+            $preferences->portrait(
+                $this->config->players()[0]->key,
+                $request->left ? $this->images->store($request->left) : null,
+            );
         }
-        if ($request->florian || $request->resetFlorian) {
-            $preferences->portrait('florian', $request->florian ? $this->images->store($request->florian) : null);
+        if ($request->right || $request->resetRight) {
+            $preferences->portrait(
+                $this->config->players()[1]->key,
+                $request->right ? $this->images->store($request->right) : null,
+            );
         }
     }
 }

@@ -5,3 +5,6 @@ parameters:
         - public/index.php
         - migrations
     tmpDir: var/cache/phpstan
+    exceptions:
+        check:
+            missingCheckedExceptionInThrows: true

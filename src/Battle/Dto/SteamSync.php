@@ -11,18 +11,18 @@ final readonly class SteamSync
         return clone($this, ['rate_limited' => true, 'rate_limited_until' => $until]);
     }
 
-    /** @param array<mixed> $unavailable_items */
     public function __construct(
         public bool $complete = false,
         public bool $initial_complete = true,
-        public int $pending_games = 0,
         public int $missing_games = 0,
-        public int $unavailable_games = 0,
-        public array $unavailable_items = [],
+        public int $pending_games = 0,
         public int $processed_this_run = 0,
-        public int $temporarily_unavailable_this_run = 0,
         public bool $rate_limited = false,
         public ?int $rate_limited_until = null,
+        public int $temporarily_unavailable_this_run = 0,
+        public int $unavailable_games = 0,
+        /** @var list<UnavailableGame> */
+        public array $unavailable_items = [],
     ) {
     }
 }

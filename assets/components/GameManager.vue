@@ -65,7 +65,7 @@ async function save(form) {
             <strong>{{ game.name }}</strong>
             <p>
                 #{{ game.id }} ·
-                {{ game.missing === null ? t('unchecked') : game.missing ? t('missing') : t('available') }}
+                {{ !game.checked ? t('unchecked') : game.missing ? t('missing') : t('available') }}
             </p>
             <label><input type="checkbox" name="ignored" :checked="game.ignored" /> {{ t('ignore') }}</label>
         </div>

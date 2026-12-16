@@ -16,7 +16,10 @@ final class Preferences
     ) {
     }
 
-    public function set(Setting $setting, int|float $number): void
+    /**
+     * @throws \Symfony\Component\HttpKernel\Exception\BadRequestHttpException
+     */
+    public function set(float $number, Setting $setting): void
     {
         $this->values[$setting->value] = (string) $setting->parse((string) $number);
     }
@@ -39,12 +42,8 @@ final class Preferences
         };
     }
 
-    /** @return array<string,string> */
-    public function storage(): array
+    public function storage(): PreferenceData
     {
-        return array_filter([
-            'STEAM_API_KEY' => $this->apiKey,
-            'STEAM_LANGUAGE' => $this->language,
-        ], 'is_string') + $this->values;
+        return new PreferenceData($this->apiKey, $this->language, $this->values);
     }
 }
