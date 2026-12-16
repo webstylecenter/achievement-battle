@@ -6,6 +6,8 @@ namespace AchievementBattle\Tests;
 
 use AchievementBattle\Admin\Dto\Preferences;
 use AchievementBattle\Admin\Enum\Setting;
+use AchievementBattle\Battle\Dto\Player;
+use AchievementBattle\Battle\Dto\Snapshot;
 use AchievementBattle\Battle\Dto\SteamSync;
 use AchievementBattle\Console\Mapper\ConsoleMapper;
 use AchievementBattle\Notification\Dto\Request\KeysRequest;
@@ -16,6 +18,7 @@ use AchievementBattle\Service\BattleApplicationService;
 use AchievementBattle\Service\BattleService;
 use AchievementBattle\Service\HistoricalAchievementService;
 use AchievementBattle\Service\IncrementalBattleService;
+use AchievementBattle\Service\MonthlyBattleService;
 use AchievementBattle\Service\PlaytimeHistory;
 use AchievementBattle\Service\Publisher;
 use AchievementBattle\Service\RecordStore;
@@ -27,7 +30,6 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
-
 
 require_once dirname(__DIR__) . '/TestDatabase.php';
 
@@ -196,6 +198,31 @@ final class BattleTest extends TestCase
             self::assertSame(0, $player->sync->pending_games);
             self::assertSame('first', $player->recent_achievements[0]->name);
         }
+    }
+
+    public function testMonthlyScoresRebuildLegacyDatesForArbitraryPlayerKeys(): void
+    {
+        $this->store->records->write('monthly-battle-summary', '{"counts":{},"signature":"old","history":[
+            {"starts_at":"2025-01-01","ends_at":"2025-02-01","players":{}}
+        ]}');
+        $start = new \DateTimeImmutable('first day of this month 00:00', new \DateTimeZone('Europe/Amsterdam'));
+        $previous = $start->modify('-1 month')->getTimestamp();
+        $this->store->import(json_encode(['data' => ['achievements' => [
+            ['achieved' => true, 'name' => 'Before', 'unlock_time' => $start->getTimestamp() - 1],
+            ['achieved' => true, 'name' => 'During', 'unlock_time' => $start->getTimestamp()],
+        ]]], JSON_THROW_ON_ERROR), 'achievements-guest_one-10', 100);
+        $service = $this->db->container->get(MonthlyBattleService::class);
+        $snapshot = new Snapshot(players: [
+            new Player(key: 'guest_one'),
+            new Player(account_created: $previous, key: 'guest_two'),
+        ]);
+        $service->enrich($snapshot);
+        self::assertSame($start->getTimestamp(), $snapshot->monthly_competition->starts_at);
+        self::assertSame(1, $snapshot->players[0]->monthly_achievement_count);
+        $service->enrich($snapshot);
+        self::assertSame($previous, $snapshot->monthly_history[0]->starts_at);
+        self::assertSame($start->getTimestamp(), $snapshot->monthly_history[0]->ends_at);
+        self::assertSame(['guest_one' => 1, 'guest_two' => 0], $snapshot->monthly_history[0]->players);
     }
 
     public function testRarityAndCompletion(): void

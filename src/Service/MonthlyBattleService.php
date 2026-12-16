@@ -17,7 +17,7 @@ use RuntimeException;
 final class MonthlyBattleService
 {
     private const TIMEZONE = 'Europe/Amsterdam';
-    private const CACHE_KEY = 'monthly-battle-summary';
+    private const CACHE_KEY = 'monthly-battle-summary-v2';
 
     private readonly DateTimeZone $timezone;
 
@@ -132,7 +132,7 @@ final class MonthlyBattleService
     {
         return hash('sha256', serialize([
             $monthStartTimestamp, $createdAt, $this->config->excludedAppIds(),
-            $this->cache->records->signature(), 'unix-v1',
+            $this->cache->records->signature(),
         ]));
     }
 
