@@ -6,3 +6,14 @@
 
 /var/import/*
 /tools/console-importer/node_modules/
+/.env.local
+/var/log/
+/var/*.db*
+/public/uploads/
+/public/build/
+/node_modules/
+/.phpunit.cache/
+/config/reference.php
+/config/schema.json
+/test-results/
+/playwright-report/

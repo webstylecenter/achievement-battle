@@ -1,0 +1,73 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AchievementBattle\Service;
+
+use AchievementBattle\Notification\Dto\Unlock;
+use AchievementBattle\Repositories\PushSubscriptionRepository;
+use Minishlink\WebPush\Subscription;
+use Minishlink\WebPush\WebPush;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\Mercure\Hub;
+use Symfony\Component\Mercure\Jwt\StaticTokenProvider;
+use Symfony\Component\Mercure\Update;
+use Symfony\Contracts\HttpClient\HttpClientInterface;
+use Throwable;
+
+final readonly class Publisher
+{
+    public function __construct(
+        #[Autowire('%env(VAPID_PRIVATE_KEY)%')] private string $privateKey,
+        #[Autowire('%env(VAPID_PUBLIC_KEY)%')] private string $publicKey,
+        #[Autowire('%env(VAPID_SUBJECT)%')] private string $subject,
+        private PushSubscriptionRepository $subscriptions,
+        #[Autowire('%env(MERCURE_JWT)%')] private string $token,
+        #[Autowire('%env(MERCURE_URL)%')] private string $url,
+        private ?HttpClientInterface $http = null,
+    ) {
+    }
+
+    /**
+     * @throws \Doctrine\DBAL\Exception
+     * @throws \JsonException
+     */
+    public function publish(Unlock $unlock): void
+    {
+        $message = json_encode($unlock, JSON_THROW_ON_ERROR);
+        if ($this->url !== '') {
+            try {
+                $hub = new Hub($this->url, new StaticTokenProvider($this->token), httpClient: $this->http);
+                $hub->publish(new Update('urn:battle:achievements', $message));
+            } catch (Throwable $e) {
+                error_log('Mercure publication failed: ' . $e::class);
+            }
+        }
+
+        if ($this->privateKey === '') {
+            return;
+        }
+
+        foreach ($this->subscriptions->recipients() as $row) {
+            try {
+                $subscription = json_decode($row->payload, true);
+                if (!is_array($subscription)) {
+                    continue;
+                }
+                $push = new WebPush(['VAPID' => [
+                    'subject' => $this->subject,
+                    'publicKey' => $this->publicKey,
+                    'privateKey' => $this->privateKey,
+                ]], ['TTL' => 3600], 5, ['allow_redirects' => false]);
+                $report = $push->sendOneNotification(Subscription::create($subscription), $message);
+                if ($report->isSubscriptionExpired()) {
+                    $this->subscriptions->unsubscribe($row->id);
+                } elseif (!$report->isSuccess()) {
+                    error_log('Push delivery failed.');
+                }
+            } catch (Throwable $e) {
+                error_log('Push delivery failed: ' . $e::class);
+            }
+        }
+    }
+}

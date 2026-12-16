@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+## Description: Check backend, importer and Vue build
+## Usage: quality
+set -euo pipefail
+cd /var/www/html
+composer validate --strict
+composer phpcs
+composer analyse -- --memory-limit=512M
+composer test
+php tests/ConsoleAchievementServiceSmokeTest.php
+php tests/PlaytimeHistorySmokeTest.php
+php bin/console lint:container
+npm test --prefix tools/console-importer
+npm run build

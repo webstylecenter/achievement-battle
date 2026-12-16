@@ -1,0 +1,118 @@
+@media (max-width: 900px) {
+    .portrait-panel {
+        width: 70%;
+        opacity: 0.58;
+    }
+
+    .portrait-panel-left {
+        clip-path: polygon(0 0, 92% 0, 72% 100%, 0 100%);
+    }
+
+    .portrait-panel-right {
+        clip-path: polygon(28% 0, 100% 0, 100% 100%, 8% 100%);
+    }
+
+    .battle-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .versus {
+        justify-self: center;
+        margin: -0.25rem 0;
+    }
+
+    .fighter {
+        min-height: 0;
+    }
+
+    .stats-grid > .stat-card {
+        flex-basis: 45%;
+    }
+
+    .shared-row {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .shared-game-info {
+        grid-column: 1 / -1;
+        min-height: 150px;
+    }
+}
+
+@media (max-width: 680px) {
+    .portrait-panel {
+        width: 78%;
+        opacity: 0.38;
+    }
+
+    .portrait-panel img {
+        object-position: center top;
+    }
+
+    .hero {
+        align-items: start;
+        padding-top: 5rem;
+    }
+
+    .recent-columns,
+    .rarity-columns,
+    .stats-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+    }
+
+    .game-cards {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .shared-row {
+        grid-template-columns: 1fr;
+    }
+
+    .shared-game-info {
+        grid-column: auto;
+    }
+
+    .shared-player {
+        border-top: 1px solid var(--line);
+        border-left: 0;
+    }
+
+    .counter {
+        font-size: clamp(4rem, 22vw, 6rem);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+.competition-note {
+    max-width: 760px;
+    margin: 0.8rem auto 0;
+    color: var(--muted);
+    font-size: 0.92rem;
+    line-height: 1.55;
+    text-align: center;
+}
+
+@media (max-width: 680px) {
+    .hero-content,
+    .fighter,
+    .mini-stat,
+    .monthly-battle,
+    .history-card {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+}

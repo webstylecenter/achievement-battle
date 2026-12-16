@@ -1,0 +1,243 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AchievementBattle\Tests;
+
+use AchievementBattle\Admin\Dto\Preferences;
+use AchievementBattle\Admin\Enum\Setting;
+use AchievementBattle\Battle\Dto\Player;
+use AchievementBattle\Battle\Dto\Snapshot;
+use AchievementBattle\Battle\Dto\SteamSync;
+use AchievementBattle\Console\Mapper\ConsoleMapper;
+use AchievementBattle\Notification\Dto\Request\KeysRequest;
+use AchievementBattle\Notification\Dto\Request\SubscriptionRequest;
+use AchievementBattle\Service\AchievementPoints;
+use AchievementBattle\Service\AppConfig;
+use AchievementBattle\Service\BattleApplicationService;
+use AchievementBattle\Service\BattleService;
+use AchievementBattle\Service\HistoricalAchievementService;
+use AchievementBattle\Service\IncrementalBattleService;
+use AchievementBattle\Service\MonthlyBattleService;
+use AchievementBattle\Service\PlaytimeHistory;
+use AchievementBattle\Service\Publisher;
+use AchievementBattle\Service\RecordStore;
+use AchievementBattle\Service\Settings;
+use AchievementBattle\Service\SnapshotStore;
+use AchievementBattle\Service\SteamApiClient;
+use AchievementBattle\Service\UnlockLedger;
+use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\MockResponse;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+
+require_once dirname(__DIR__) . '/TestDatabase.php';
+
+final class BattleTest extends TestCase
+{
+    private TestDatabase $db;
+    private RecordStore $store;
+
+    protected function setUp(): void
+    {
+        $this->db = new TestDatabase();
+        $this->store = $this->db->store;
+    }
+
+    public function testDuplicateUnlocksAndIgnoredGames(): void
+    {
+        $key = 'achievements-left-10';
+        $achievement = ['name' => 'A', 'api_name' => 'first', 'achieved' => true, 'unlock_time' => 100];
+        $this->store->import(json_encode(['names' => [10 => 'Test']], JSON_THROW_ON_ERROR), 'steam-game-names');
+        $this->store->import(json_encode(['data' => ['achievements' => [$achievement]]], JSON_THROW_ON_ERROR), $key, 200);
+        self::assertSame(200, $this->store->records->modifiedAt($key));
+        self::assertNull($this->store->records->read($key, 3600));
+        $this->store->import(json_encode(['data' => ['achievements' => [
+            $achievement, ['name' => 'Translation'] + $achievement, ['achieved' => false] + $achievement,
+        ]]], JSON_THROW_ON_ERROR), $key);
+        self::assertSame([100], iterator_to_array($this->db->unlocks->unlockTimes('left')));
+        self::assertSame([], iterator_to_array($this->db->unlocks->unlockTimes('right')));
+        $this->db->games->find(10)->ignored = true;
+        $this->db->games->save();
+        self::assertSame([], iterator_to_array($this->db->unlocks->unlockTimes('left')));
+    }
+
+    public function testMercureOnlyReceivesNewUnlocks(): void
+    {
+        $response = new MockResponse('ok');
+        $client = new MockHttpClient($response);
+        $publisher = new Publisher(
+            http: $client,
+            privateKey: '',
+            publicKey: '',
+            subject: '',
+            subscriptions: $this->db->subscriptions,
+            token: 'test.token.signature',
+            url: 'https://hub.example.org',
+        );
+        $cache = new RecordStore(
+            new ConsoleMapper($this->db->container->get('serializer')),
+            $this->db->games,
+            new UnlockLedger(new AppConfig(dirname(__DIR__, 2)), $this->db->games, $publisher, $this->db->unlocks),
+            $this->store->records,
+            $this->db->container->get('serializer'),
+        );
+        $cache->import(json_encode(['names' => [10 => 'Test game']], JSON_THROW_ON_ERROR), 'steam-game-names');
+        $old = ['api_name' => 'a', 'name' => 'First', 'achieved' => true, 'unlock_time' => 100];
+        $new = ['api_name' => 'b', 'name' => 'Second'] + $old;
+        $key = 'achievements-left-10';
+        $cache->import(json_encode(['data' => ['achievements' => [$old]]], JSON_THROW_ON_ERROR), $key, 200);
+        self::assertSame(0, $client->getRequestsCount());
+        $cache->import(json_encode(['data' => ['achievements' => [$old, $new]]], JSON_THROW_ON_ERROR), $key);
+        $cache->import(json_encode(['data' => ['achievements' => [$old, $new]]], JSON_THROW_ON_ERROR), $key);
+        self::assertSame(1, $client->getRequestsCount());
+        parse_str($response->getRequestOptions()['body'], $body);
+        self::assertSame('urn:battle:achievements', $body['topic']);
+        self::assertEquals(
+            ['player' => 'Left', 'achievement' => 'Second', 'game' => 'Test game'],
+            json_decode($body['data'], true, 512, JSON_THROW_ON_ERROR),
+        );
+    }
+
+    public function testSettingsProtectSteamKey(): void
+    {
+        $settings = new Settings($this->store->records, 'testing');
+        $key = bin2hex(random_bytes(16));
+        $preferences = new Preferences();
+        $preferences->apiKey = $key;
+        $settings->save($preferences);
+        self::assertStringNotContainsString($key, $this->store->records->read('preferences'));
+        self::assertSame($key, $settings->load()->apiKey);
+    }
+
+    public function testPushRequiresTrustedOrigin(): void
+    {
+        $this->expectException(BadRequestHttpException::class);
+        new SubscriptionRequest(
+            'https://fcm.googleapis.com.example.org/test',
+            new KeysRequest(str_repeat('a', 22), str_repeat('a', 87)),
+        );
+    }
+
+    public function testEverySettingAcceptsItsDefaultAndBounds(): void
+    {
+        foreach (Setting::cases() as $setting) {
+            $limits = $setting->limits();
+            foreach ([$limits->min, $limits->default, $limits->max] as $value) {
+                self::assertEquals($value, $setting->parse((string) $value));
+            }
+        }
+    }
+
+    public function testConcurrencyCannotBeFractional(): void
+    {
+        $this->expectException(BadRequestHttpException::class);
+        Setting::SteamConcurrency->parse('2.5');
+    }
+
+    public function testCooldownKeepsTheOriginalProgress(): void
+    {
+        $sync = new SteamSync(initial_complete: false, pending_games: 3);
+        $limited = $sync->withCooldown(120);
+        self::assertFalse($sync->rate_limited);
+        self::assertTrue($limited->rate_limited);
+        self::assertSame(120, $limited->rate_limited_until);
+        self::assertFalse($limited->initial_complete);
+        self::assertSame(3, $limited->pending_games);
+    }
+
+    public function testSteamRefreshReusesTypedRecords(): void
+    {
+        $requests = 0;
+        $client = new MockHttpClient(static function (string $method, string $url) use (&$requests): MockResponse {
+            if (str_contains($url, 'GetPlayerAchievements')) {
+                ++$requests;
+                return new MockResponse('{"playerstats":{"success":true,"achievements":[
+                    {"achieved":1,"apiname":"first","unlocktime":1750000000}
+                ]}}');
+            }
+
+            return new MockResponse(match (true) {
+                str_contains($url, 'ResolveVanityURL') => '{"response":{"success":1,"steamid":"123"}}',
+                str_contains($url, 'GetPlayerSummaries') => '{"response":{"players":[{"personaname":"Guest"}]}}',
+                str_contains($url, 'GetRecentlyPlayedGames') => '{"response":{}}',
+                str_contains($url, 'GetOwnedGames') => '{"response":{"games":[
+                    {"appid":42,"name":"Test","playtime_forever":180}
+                ]}}',
+                str_contains($url, 'GetGlobalAchievementPercentages') => '{"achievementpercentages":{
+                    "achievements":[{"name":"first","percent":8.5}]
+                }}',
+            });
+        });
+        $settings = new Settings($this->store->records, 'testing');
+        $settings->save(new Preferences(apiKey: str_repeat('a', 32)));
+        $config = new AppConfig(dirname(__DIR__, 2), preferences: $settings);
+        $steam = new SteamApiClient($config, $client, $this->db->container->get('serializer'));
+        $summary = $steam->playerSummary('123');
+        self::assertSame('Guest', $summary->personaname);
+        self::assertNull($summary->avatarfull);
+        $snapshots = new SnapshotStore($this->store);
+        $application = new BattleApplicationService(
+            battle: new IncrementalBattleService(
+                battle: new BattleService($this->store, $config, $steam),
+                cache: $this->store,
+                config: $config,
+                steam: $steam,
+                store: $snapshots,
+            ),
+            historical: new HistoricalAchievementService($this->store, $config),
+            playtime: new PlaytimeHistory($this->store),
+            store: $snapshots,
+        );
+        self::assertSame(2, $application->refresh()->sync->processed_this_run);
+        self::assertSame(0, $application->refresh()->sync->processed_this_run);
+        self::assertSame(2, $requests);
+        self::assertSame(8.5, $this->store->globalPercentages(42)['first']);
+        foreach ($application->cachedSnapshot()->players as $player) {
+            self::assertSame(1, $player->achievement_count);
+            self::assertSame(0, $player->sync->pending_games);
+            self::assertSame('first', $player->recent_achievements[0]->name);
+        }
+    }
+
+    public function testMonthlyScoresRebuildLegacyDatesForArbitraryPlayerKeys(): void
+    {
+        $this->store->records->write('monthly-battle-summary', '{"counts":{},"signature":"old","history":[
+            {"starts_at":"2025-01-01","ends_at":"2025-02-01","players":{}}
+        ]}');
+        $start = new \DateTimeImmutable('first day of this month 00:00', new \DateTimeZone('Europe/Amsterdam'));
+        $previous = $start->modify('-1 month')->getTimestamp();
+        $this->store->import(json_encode(['data' => ['achievements' => [
+            ['achieved' => true, 'name' => 'Before', 'unlock_time' => $start->getTimestamp() - 1],
+            ['achieved' => true, 'name' => 'During', 'unlock_time' => $start->getTimestamp()],
+        ]]], JSON_THROW_ON_ERROR), 'achievements-guest_one-10', 100);
+        $service = $this->db->container->get(MonthlyBattleService::class);
+        $snapshot = new Snapshot(players: [
+            new Player(key: 'guest_one'),
+            new Player(account_created: $previous, key: 'guest_two'),
+        ]);
+        $service->enrich($snapshot);
+        self::assertSame($start->getTimestamp(), $snapshot->monthly_competition->starts_at);
+        self::assertSame(1, $snapshot->players[0]->monthly_achievement_count);
+        $service->enrich($snapshot);
+        self::assertSame($previous, $snapshot->monthly_history[0]->starts_at);
+        self::assertSame($start->getTimestamp(), $snapshot->monthly_history[0]->ends_at);
+        self::assertSame(['guest_one' => 1, 'guest_two' => 0], $snapshot->monthly_history[0]->players);
+    }
+
+    public function testRarityAndCompletion(): void
+    {
+        $points = new AchievementPoints(
+            basePoints: 10,
+            completionBonus: 25,
+            rarePercent: 10,
+            rarityFloor: 0.1,
+            rarityWeight: 1,
+            sizeExponent: 1.5,
+            sizeThreshold: 30,
+        );
+        self::assertSame(10.0, $points->forUnlock(null, 30));
+        self::assertSame(25.0, $points->forGame(true, $points->forUnlock(10, 30)));
+        self::assertLessThan(10, $points->forUnlock(null, 100));
+    }
+}

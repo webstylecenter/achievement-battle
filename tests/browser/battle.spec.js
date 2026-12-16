@@ -1,0 +1,116 @@
+import { test, expect } from '@playwright/test'
+test.beforeEach(async ({ page }) => {
+    await page.route('https://**', (route) =>
+        route.fulfill({ path: 'public/assets/game-fallback.svg', contentType: 'image/svg+xml' }),
+    )
+})
+for (const width of [320, 390, 1400]) {
+    test('Dashboard at ' + width, async ({ page }) => {
+        await page.setViewportSize({ width, height: 900 })
+        await page.goto('/')
+        await expect(page.locator('.counter')).toHaveText(['1', '2'])
+        await expect(page.locator('.stat-card:not(.history-card)')).toHaveCount(5)
+        if (width <= 390) {
+            const controls = await page.locator('.battle-controls').boundingBox()
+            const title = await page.locator('.hero .eyebrow').boundingBox()
+            expect(controls.y + controls.height).toBeLessThanOrEqual(title.y)
+            const right = await page.locator('#monthly-right-name').boundingBox()
+            expect(right.x + right.width).toBeLessThanOrEqual(width)
+        }
+        await page.locator('#monthly-history-toggle').click()
+        await expect(page.locator('#monthly-history')).toBeVisible()
+        await page.locator('[value=week]').click()
+        await expect(page.locator('.history-week span')).toHaveCount(7)
+        await page.locator('#platform-toggle').click()
+        await page.locator('[data-platform=playstation]').click()
+        await expect(page.locator('#shared-games-section')).toBeHidden()
+        await expect(page.locator('.counter')).toHaveText(['0', '0'])
+        await page.locator('#platform-toggle').click()
+        await page.locator('[data-platform=pc]').click()
+        await expect(page.locator('.counter')).toHaveText(['1', '2'])
+    })
+}
+test('Admin login, CSRF, filters, settings and image override', async ({ page }) => {
+    await page.goto('/admin/')
+    await expect(page).toHaveURL(/\/admin\/login$/)
+    await page.locator('[name=_password]').fill('test-battle-only')
+    await page.getByText('Sign in').click()
+    await expect(page.getByRole('heading', { name: 'Battle settings' })).toBeVisible()
+    const rejected = await page.request.post('/api/admin/games/10', { multipart: { ignored: 'on' } })
+    expect(rejected.status()).toBe(403)
+    const settings = await (await page.request.get('/api/admin/settings')).json()
+    expect(settings).not.toHaveProperty('apiKey')
+    const invalid = await page.request.post('/api/admin/settings', {
+        headers: { 'X-CSRF-Token': settings.token },
+        multipart: {
+            ...Object.fromEntries(settings.fields.map((field) => [field.key, String(field.value)])),
+            STEAM_LANGUAGE: 'english',
+            STEAM_CONCURRENCY: '7',
+        },
+    })
+    expect(invalid.status()).toBe(400)
+    await page.locator('[name=SCORE_BASE_POINTS]').fill('12')
+    await page.getByText('Save settings').click()
+    await expect(page.getByText(/Saved. Run/)).toBeVisible()
+    await page.reload()
+    await expect(page.locator('[name=SCORE_BASE_POINTS]')).toHaveValue('12')
+    await page.getByLabel('Ignored only').check()
+    await expect(page.locator('form.game')).toHaveCount(1)
+    await expect(page.locator('form.game')).toContainText('Cookie Clicker')
+    await page.getByLabel('Ignored only').uncheck()
+    await page.locator('input[type=search]').fill('Test game')
+    await expect(page.locator('form.game')).toHaveCount(1)
+    await expect(page.locator('form.game')).toContainText('Test game')
+    await page.locator('input[name=cover]').setInputFiles('public/assets/fighters/left.webp')
+    await page.locator('form.game button').click()
+    await expect(page.locator('form.game img')).toHaveAttribute('src', /^\/uploads\//)
+    const snapshot = (await (await page.request.get('/api/battle')).json()).snapshot
+    expect(snapshot.players[0].recent_games[0].image).toMatch(/^\/uploads\//)
+    await page.getByText('Sign out').click()
+    await expect(page).toHaveURL(/8091\/$/)
+})
+
+test('A live unlock displays the player, achievement and game', async ({ page }) => {
+    await page.route('**/api/battle', async (route) => {
+        const response = await route.fetch()
+        const data = await response.json()
+        await route.fulfill({ json: { ...data, hub: '/events' } })
+    })
+    await page.route('**/events?*', (route) =>
+        route.fulfill({
+            contentType: 'text/event-stream',
+            body: 'data: {"player":"Left","achievement":"Second","game":"Test game"}\n\n',
+        }),
+    )
+    await page.goto('/')
+    await expect(page.locator('.toasts article').first()).toHaveText('Left unlocked Second · Test game')
+})
+
+for (const locale of ['de-AT', 'nl-NL']) {
+    test.describe(locale, () => {
+        test.use({ locale })
+        test('Browser language and persistent switch', async ({ page }) => {
+            await page.setViewportSize({ width: 390, height: 900 })
+            await page.goto('/')
+            const selector = page.locator('.language-switch')
+            const german = locale === 'de-AT'
+            await expect(selector).toHaveValue(german ? 'de' : 'en')
+            await expect(page.locator('#comparison h2')).toHaveText(
+                german ? 'Duellstatistik' : 'Battle statistics',
+            )
+            await page.locator('#platform-toggle').click()
+            await page.locator('[data-platform=pc]').click()
+            await selector.selectOption(german ? 'en' : 'de')
+            await expect(page.locator('#platform-toggle')).toHaveAccessibleName(/Steam/)
+            await expect(page.locator('#comparison h2')).toHaveText(
+                german ? 'Battle statistics' : 'Duellstatistik',
+            )
+            await page.locator('[value=week]').click()
+            await expect(page.locator('.history-week span').first()).toHaveText(german ? 'Mon' : 'Mo')
+            await page.reload()
+            await expect(selector).toHaveValue(german ? 'en' : 'de')
+            await page.goto('/admin/login')
+            await expect(page.getByRole('button')).toHaveText(german ? 'Sign in' : 'Anmelden')
+        })
+    })
+}

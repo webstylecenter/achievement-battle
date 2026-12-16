@@ -1,0 +1,79 @@
+.admin {
+    max-width: 70rem;
+    margin: 3rem auto;
+    padding: 1.25rem;
+    h1 {
+        font-size: clamp(2rem, 5vw, 3rem);
+    }
+    h2 {
+        margin-top: 2rem;
+        font-size: 1.55rem;
+    }
+    p {
+        color: var(--muted);
+    }
+    [role='status']:not(:empty) {
+        position: sticky;
+        top: 0;
+        background: var(--panel-strong);
+        color: var(--gold);
+        padding: 1rem;
+        z-index: 1;
+    }
+    nav,
+    .game,
+    .fields {
+        display: flex;
+        gap: 1rem;
+        align-items: center;
+        flex-wrap: wrap;
+        margin: 1rem 0;
+    }
+    nav {
+        justify-content: space-between;
+    }
+    .game {
+        border-top: 1px solid var(--line);
+        padding-top: 1rem;
+    }
+    .game div,
+    .fields > * {
+        flex: 1 1 15rem;
+        min-width: 0;
+    }
+    label {
+        display: block;
+        text-transform: capitalize;
+    }
+    input:not([type='checkbox']) {
+        background: var(--panel-strong);
+        color: white;
+        display: block;
+        margin: 0.5rem 0;
+        width: 100%;
+        padding: 0.75rem;
+        border-radius: 0.5rem;
+        border: 1px solid var(--line);
+    }
+    button {
+        padding: 0.75rem 1rem;
+        cursor: pointer;
+        background: var(--gold);
+        border: 0;
+        border-radius: 0.5rem;
+        color: var(--bg);
+        font-weight: bold;
+    }
+    button:disabled {
+        opacity: 0.5;
+    }
+    img {
+        width: 9rem;
+        height: 5rem;
+        object-fit: contain;
+    }
+}
+.admin.login {
+    max-width: 26rem;
+    margin: 12vh auto;
+}
