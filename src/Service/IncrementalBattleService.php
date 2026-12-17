@@ -137,7 +137,9 @@ final class IncrementalBattleService
                 ? $this->steam->resolveVanityUrl($player->profile)
                 : $player->profile;
             $games = [];
-            foreach ($this->steam->ownedGames($steamId) as $game) {
+            $owned = $this->steam->ownedGames($steamId);
+            $recent = $this->steam->recentlyPlayedGames(max(10, $this->config->recentGameCount()), $steamId);
+            foreach (SteamGameList::merge($owned, $recent) as $game) {
                 if ($game->name !== null && $game->name !== '') {
                     $names[$game->appid] = $game->name;
                 }
@@ -148,7 +150,7 @@ final class IncrementalBattleService
             $contexts[$player->key] = new PlayerContext(
                 config: $player,
                 games: $games,
-                recent: $this->steam->recentlyPlayedGames(max(10, $this->config->recentGameCount()), $steamId),
+                recent: $recent,
                 steam_id: $steamId,
                 summary: $this->steam->playerSummary($steamId),
             );
