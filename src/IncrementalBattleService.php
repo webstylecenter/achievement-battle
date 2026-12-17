@@ -141,10 +141,11 @@ final class IncrementalBattleService
                 : $player['profile'];
             $games = [];
 
-            foreach ($this->steam->ownedGames($steamId) as $game) {
-                $appId = $this->int($game['appid'] ?? null);
+            $owned = $this->steam->ownedGames($steamId);
+            $recent = $this->steam->recentlyPlayedGames($steamId, max(10, $this->config->recentGameCount()));
 
-                if ($appId !== null && !isset($excluded[$appId])) {
+            foreach (SteamGameList::merge($owned, $recent) as $appId => $game) {
+                if (!isset($excluded[$appId])) {
                     $games[$appId] = $game;
                     if (is_string($game['name'] ?? null) && $game['name'] !== '') {
                         $names[$appId] = $game['name'];
@@ -157,10 +158,7 @@ final class IncrementalBattleService
                 'steam_id' => $steamId,
                 'summary' => $this->steam->playerSummary($steamId),
                 'games' => $games,
-                'recent' => $this->steam->recentlyPlayedGames(
-                    $steamId,
-                    max(10, $this->config->recentGameCount()),
-                ),
+                'recent' => $recent,
             ];
         }
 
