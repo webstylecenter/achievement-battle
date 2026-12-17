@@ -282,7 +282,7 @@ final class SteamApiClient
     private function retryDelay(int $attempt): void
     {
         $milliseconds = max(500, $this->batchDelayMilliseconds) * (2 ** ($attempt - 1));
-        usleep(min($milliseconds, 8000) * 1000);
+        usleep((int) (min($milliseconds, 8000) * 1000));
     }
 
     private function isRetryableHttpCode(int $httpCode): bool

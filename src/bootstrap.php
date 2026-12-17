@@ -14,6 +14,7 @@ require_once __DIR__ . '/AchievementPoints.php';
 require_once __DIR__ . '/JsonRecord.php';
 require_once __DIR__ . '/AppConfig.php';
 require_once __DIR__ . '/CacheRepository.php';
+require_once __DIR__ . '/SteamGameList.php';
 require_once __DIR__ . '/SteamApiClient.php';
 require_once __DIR__ . '/BattleService.php';
 require_once __DIR__ . '/IncrementalBattleService.php';

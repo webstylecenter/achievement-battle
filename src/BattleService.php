@@ -41,10 +41,11 @@ final class BattleService
             $summary = $this->steam->playerSummary($steamId);
             $games = [];
 
-            foreach ($this->steam->ownedGames($steamId) as $game) {
-                $appId = $this->intValue($game['appid'] ?? null);
+            $owned = $this->steam->ownedGames($steamId);
+            $recent = $this->steam->recentlyPlayedGames($steamId, max(10, $this->config->recentGameCount()));
 
-                if ($appId === null || isset($excluded[$appId])) {
+            foreach (SteamGameList::merge($owned, $recent) as $appId => $game) {
+                if (isset($excluded[$appId])) {
                     continue;
                 }
 
@@ -62,10 +63,7 @@ final class BattleService
                 'avatar' => $this->stringValue($summary['avatarfull'] ?? null) ?? '',
                 'profile_url' => $this->stringValue($summary['profileurl'] ?? null) ?? '',
                 'account_created' => $this->intValue($summary['timecreated'] ?? null),
-                'recent_raw' => $this->steam->recentlyPlayedGames(
-                    $steamId,
-                    max(10, $this->config->recentGameCount()),
-                ),
+                'recent_raw' => $recent,
             ];
             $gamesByPlayer[$playerKey] = $games;
             $achievementsByPlayer[$playerKey] = $achievementLoad['data'];
