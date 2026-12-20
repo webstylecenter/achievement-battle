@@ -17,7 +17,7 @@ use RuntimeException;
 final class MonthlyBattleService
 {
     private const TIMEZONE = 'Europe/Amsterdam';
-    private const CACHE_KEY = 'monthly-battle-summary-v2';
+    private const CACHE_KEY = 'monthly-battle-summary-v3';
 
     private readonly DateTimeZone $timezone;
 
@@ -167,13 +167,13 @@ final class MonthlyBattleService
      */
     private function historyRows(array $buckets, int $currentStart, ?int $origin): array
     {
-        if ($origin === null || $origin <= 0) {
-            return [];
+        $current = (new DateTimeImmutable('@' . $currentStart))->setTimezone($this->timezone);
+        $first = $current->setDate((int) $current->format('Y'), 1, 1);
+        if ($origin !== null && $origin > 0 && $origin < $first->getTimestamp()) {
+            $originDate = (new DateTimeImmutable('@' . $origin))->setTimezone($this->timezone);
+            $first = $originDate->modify('first day of this month')->setTime(0, 0, 0);
         }
 
-        $originDate = (new DateTimeImmutable('@' . $origin))->setTimezone($this->timezone);
-        $first = $originDate->modify('first day of this month')->setTime(0, 0, 0);
-        $current = (new DateTimeImmutable('@' . $currentStart))->setTimezone($this->timezone);
         $rows = [];
 
         for ($cursor = $current->modify('-1 month'); $cursor >= $first; $cursor = $cursor->modify('-1 month')) {

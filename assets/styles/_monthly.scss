@@ -64,7 +64,7 @@
 
 .monthly-battle-row {
     display: grid;
-    grid-template-columns: minmax(88px, 120px) minmax(240px, 1fr) minmax(88px, 120px);
+    grid-template-columns: minmax(88px, 155px) minmax(240px, 1fr) minmax(88px, 155px);
     align-items: center;
     gap: 1rem;
 }
@@ -332,6 +332,10 @@
     .monthly-battle-row {
         grid-template-columns: 72px minmax(0, 1fr) 72px;
         gap: 0.6rem;
+    }
+
+    .monthly-score strong {
+        font-size: 1.35rem;
     }
 
     .monthly-track {

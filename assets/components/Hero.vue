@@ -5,7 +5,7 @@ import { ref, computed, watch, onMounted } from 'vue'
 import { numberFormatter, dayFormatter, dateFormatter, reducedMotion } from '../battle'
 import PlatformSwitch from './PlatformSwitch.vue'
 import Fighter from './Fighter.vue'
-import MonthlyBattle from './MonthlyBattle.vue'
+import YearlyBattle from './YearlyBattle.vue'
 const props = defineProps(['data', 'pushKey', 'players', 'error', 'history'])
 const platform = defineModel()
 const languages = ref(null)
@@ -194,7 +194,7 @@ function launchConfetti(winnerKey) {
                     />
                 </template>
             </div>
-            <MonthlyBattle
+            <YearlyBattle
                 v-if="data?.monthly_competition && data.sync?.initial_complete !== false"
                 :players="players"
                 :progress="progress"

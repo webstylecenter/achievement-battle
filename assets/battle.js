@@ -87,22 +87,22 @@ export function battleLeftPercentage(leftScore, rightScore) {
     return Math.min(85, Math.max(15, proportional))
 }
 
-export function monthlyResultText(left, right, leftScore, rightScore) {
+export function yearlyResultText(left, right, leftScore, rightScore) {
     const resetTime = t('resetTime')
 
     if (leftScore === 0 && rightScore === 0) {
-        return t('emptyMonth') + resetTime
+        return t('emptyYear') + resetTime
     }
 
     if (leftScore === rightScore) {
-        return t('tieMonth', { count: numberFormatter.format(leftScore) }) + resetTime
+        return t('tieYear', { count: numberFormatter.format(leftScore) }) + resetTime
     }
 
     const winner = leftScore > rightScore ? left : right
     const lead = Math.abs(leftScore - rightScore)
 
     return (
-        t(lead === 1 ? 'leadMonthOne' : 'leadMonth', {
+        t(lead === 1 ? 'leadYearOne' : 'leadYear', {
             name: winner.name,
             count: numberFormatter.format(lead),
         }) + resetTime

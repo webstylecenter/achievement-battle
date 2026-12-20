@@ -270,6 +270,20 @@ final class BattleTest extends TestCase
         self::assertSame(['guest_one' => 1, 'guest_two' => 0], $snapshot->monthly_history[0]->players);
     }
 
+    public function testMonthlyHistoryIncludesEveryCompletedMonthThisYearWithoutAnAccountDate(): void
+    {
+        $service = $this->db->container->get(MonthlyBattleService::class);
+        $snapshot = new Snapshot(players: [new Player(key: 'guest_one'), new Player(key: 'guest_two')]);
+        $service->enrich($snapshot);
+
+        $current = new \DateTimeImmutable('first day of this month 00:00', new \DateTimeZone('Europe/Amsterdam'));
+        self::assertCount((int) $current->format('n') - 1, $snapshot->monthly_history);
+        foreach ($snapshot->monthly_history as $row) {
+            $current = $current->modify('-1 month');
+            self::assertSame($current->getTimestamp(), $row->starts_at);
+        }
+    }
+
     public function testRarityAndCompletion(): void
     {
         $points = new AchievementPoints(

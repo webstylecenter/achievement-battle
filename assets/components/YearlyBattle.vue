@@ -5,7 +5,7 @@ import {
     dayFormatter,
     numberFormatter,
     battleLeftPercentage,
-    monthlyResultText,
+    yearlyResultText,
     historyMonthFormatter,
 } from '../battle'
 const props = defineProps(['players', 'month', 'history', 'progress'])
@@ -14,29 +14,44 @@ watch(
     () => props.players,
     () => (expanded.value = false),
 )
-const counts = computed(() => props.players.map((p) => p.monthly_achievement_count))
+const yearFormatter = new Intl.DateTimeFormat('en', { year: 'numeric', timeZone: 'Europe/Amsterdam' })
+function monthRow(start, scores) {
+    return {
+        year: Number(yearFormatter.format(start * 1000)),
+        scores,
+        label: historyMonthFormatter.format(start * 1000),
+        percent: battleLeftPercentage(...scores),
+    }
+}
+const rows = computed(() => [
+    monthRow(
+        props.month.starts_at,
+        props.players.map((p) => p.monthly_achievement_count),
+    ),
+    ...props.history.map((row) =>
+        monthRow(
+            row.starts_at,
+            props.players.map((p) => row.players[p.key] ?? 0),
+        ),
+    ),
+])
+const year = computed(() => rows.value[0].year)
+const counts = computed(() => {
+    const months = rows.value.filter((row) => row.year === year.value)
+    return props.players.map((_, index) => months.reduce((sum, row) => sum + row.scores[index], 0))
+})
 const share = computed(() => 50 + (battleLeftPercentage(...counts.value) - 50) * props.progress)
-const rows = computed(() =>
-    props.history.map((row) => {
-        const scores = props.players.map((p) => row.players[p.key] ?? 0)
-        return {
-            scores,
-            label: historyMonthFormatter.format(new Date(row.starts_at * 1000)),
-            percent: battleLeftPercentage(...scores),
-        }
-    }),
-)
 </script>
 <template>
     <section class="monthly-battle" id="monthly-battle" aria-labelledby="monthly-title">
         <div class="monthly-battle-heading">
             <div>
-                <span class="monthly-kicker">{{ t('monthly') }}</span>
-                <h2 id="monthly-title">{{ t('thisMonth') }}</h2>
+                <span class="monthly-kicker">{{ t('yearly') }}</span>
+                <h2 id="monthly-title">{{ t('thisYear') }}</h2>
             </div>
             <span class="monthly-range" id="monthly-range"
-                >{{ dayFormatter.format(new Date(month.starts_at * 1000)) }} –
-                {{ dayFormatter.format(new Date(month.ends_at * 1000 - 1)) }}</span
+                >{{ dayFormatter.format(Date.UTC(year, 0, 1)) }} –
+                {{ dayFormatter.format(Date.UTC(year, 11, 31)) }}</span
             >
         </div>
 
@@ -81,11 +96,11 @@ const rows = computed(() =>
         </div>
 
         <p class="monthly-result" id="monthly-result">
-            {{ progress === 1 ? monthlyResultText(...players, ...counts) : '' }}
+            {{ progress === 1 ? yearlyResultText(...players, ...counts) : '' }}
         </p>
         <div class="period-history" id="monthly-history" :hidden="!expanded">
             <div class="period-history-heading">
-                <strong>{{ t('previousMonths') }}</strong><span
+                <strong>{{ t('monthlyScores') }}</strong><span
                     >{{ players[0].name }} / {{ players[1].name }}</span
                 >
             </div>
@@ -110,7 +125,6 @@ const rows = computed(() =>
                         }}</strong>
                     </div>
                 </div>
-                <p v-if="!rows.length" class="period-history-empty">{{ t('noMonths') }}</p>
             </div>
         </div>
     </section>
