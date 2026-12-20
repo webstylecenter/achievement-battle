@@ -24,11 +24,13 @@ final class GameRepository extends ServiceEntityRepository
     public function covers(): array
     {
         $builder = $this->createQueryBuilder('game');
-        $games = $builder->where($builder->expr()->isNotNull('game.cover'))->getQuery()->toIterable();
+        $games = $builder->select('game.id', 'game.cover')
+            ->where($builder->expr()->isNotNull('game.cover'))
+            ->getQuery()->getArrayResult();
         $covers = [];
         foreach ($games as $game) {
-            if ($game instanceof Game && $game->cover !== null) {
-                $covers[$game->id] = $game->cover;
+            if (is_array($game) && is_int($game['id'] ?? null) && is_string($game['cover'] ?? null)) {
+                $covers[$game['id']] = $game['cover'];
             }
         }
 

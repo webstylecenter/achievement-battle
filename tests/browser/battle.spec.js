@@ -50,6 +50,17 @@ test('Admin login, CSRF, filters, settings and image override', async ({ page })
     await page.locator('[name=_password]').fill('test-battle-only')
     await page.getByText('Sign in').click()
     await expect(page.getByRole('heading', { name: 'Battle settings' })).toBeVisible()
+    await page.locator('a[href="#alerts"]').click()
+    await page.getByRole('button', { name: 'Send test notification' }).click()
+    await expect(page.getByRole('status')).toContainText('Enable notifications')
+    const forbidden = await page.request.post('/api/admin/subscriptions/test', {
+        data: {
+            endpoint: 'https://fcm.googleapis.com/test',
+            keys: { auth: 'a'.repeat(22), p256dh: 'b'.repeat(87) },
+        },
+    })
+    expect(forbidden.status()).toBe(403)
+    await page.locator('a[href="#steam"]').click()
     const rejected = await page.request.post('/api/admin/games/10', { multipart: { ignored: 'on' } })
     expect(rejected.status()).toBe(403)
     const settings = await (await page.request.get('/api/admin/settings')).json()
@@ -97,13 +108,40 @@ test('Admin login, CSRF, filters, settings and image override', async ({ page })
     await page.locator('input[type=search]').fill('Test game')
     await expect(page.locator('form.game')).toHaveCount(1)
     await expect(page.locator('form.game')).toContainText('Test game')
+    const original = await page.request.get('/api/battle')
+    const etag = original.headers().etag
+    expect(etag).toBeTruthy()
+    expect(original.headers()['cache-control']).toContain('no-cache')
+    const headers = { 'If-None-Match': etag }
+    expect((await page.request.get('/api/battle', { headers })).status()).toBe(304)
     await page.locator('input[name=cover]').setInputFiles('public/assets/fighters/left.webp')
     await page.locator('form.game button').click()
     await expect(page.locator('form.game img')).toHaveAttribute('src', /^\/uploads\//)
-    const snapshot = (await (await page.request.get('/api/battle')).json()).snapshot
+    const updated = await page.request.get('/api/battle', { headers })
+    expect(updated.status()).toBe(200)
+    expect(updated.headers().etag).not.toBe(etag)
+    const snapshot = (await updated.json()).snapshot
     expect(snapshot.players[0].recent_games[0].image).toMatch(/^\/uploads\//)
     await page.getByText('Sign out').click()
     await expect(page).toHaveURL(/8091\/$/)
+})
+
+test('A returning dashboard revalidates the last version and renders changed scores', async ({ page }) => {
+    const source = await page.request.get('/api/battle')
+    const battle = await source.json()
+    let updated = false
+    await page.route('**/api/battle', async (route) => {
+        if (updated) {
+            expect(route.request().headers()['if-none-match']).toBe('"previous"')
+            battle.snapshot.players[0].platform_scores.pc.achievement_count = 17
+        }
+        await route.fulfill({ json: battle, headers: { ETag: updated ? '"updated"' : '"previous"' } })
+    })
+    await page.goto('/')
+    await expect(page.locator('.counter')).toHaveText(['1', '2'])
+    updated = true
+    await page.evaluate(() => window.dispatchEvent(new Event('pageshow')))
+    await expect(page.locator('.counter')).toHaveText(['17', '2'])
 })
 
 test('A live unlock displays the player, achievement and game', async ({ page }) => {

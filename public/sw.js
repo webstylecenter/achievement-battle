@@ -6,9 +6,15 @@ self.addEventListener('message', (event) => {
         )
     }
 })
-async function showUnlock({ player, achievement, game }) {
+async function showUnlock({ player, achievement, game, test }) {
     const preference = await caches.match('/language')
     const language = preference ? await preference.text() : navigator.language.split('-')[0]
+    if (test) {
+        return self.registration.showNotification('Achievement Battle', {
+            body: language === 'de' ? 'Testbenachrichtigung erhalten.' : 'Test notification received.',
+            icon: '/assets/favicon.svg',
+        })
+    }
     const title =
         language === 'de'
             ? `${player} hat „${achievement}“ freigeschaltet`

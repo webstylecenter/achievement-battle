@@ -27,6 +27,7 @@ final readonly class TestDatabase
             'APP_SECRET' => 'test-only',
             'DATABASE_URL' => 'sqlite:///:memory:',
             'MERCURE_URL' => '',
+            'MERCURE_PUBLIC_URL' => '',
             'MERCURE_JWT' => '',
             'VAPID_PRIVATE_KEY' => '',
             'VAPID_PUBLIC_KEY' => '',

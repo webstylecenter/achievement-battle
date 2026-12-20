@@ -15,7 +15,9 @@ use AchievementBattle\Notification\Dto\Request\SubscriptionRequest;
 use AchievementBattle\Service\AchievementPoints;
 use AchievementBattle\Service\AppConfig;
 use AchievementBattle\Service\BattleApplicationService;
+use AchievementBattle\Service\BattleCache;
 use AchievementBattle\Service\BattleService;
+use AchievementBattle\Service\BattleView;
 use AchievementBattle\Service\HistoricalAchievementService;
 use AchievementBattle\Service\IncrementalBattleService;
 use AchievementBattle\Service\MonthlyBattleService;
@@ -42,6 +44,45 @@ final class BattleTest extends TestCase
     {
         $this->db = new TestDatabase();
         $this->store = $this->db->store;
+    }
+
+    public function testDashboardCacheReusesAndReplacesTheCompleteResponse(): void
+    {
+        $json = file_get_contents(dirname(__DIR__) . '/fixtures/cache/battle-snapshot.json');
+        $this->store->import($json, 'battle-snapshot', 200);
+        $builds = 0;
+        $cache = new BattleCache(
+            new \Symfony\Component\Lock\LockFactory(new \Symfony\Component\Lock\Store\InMemoryStore()),
+            new \Symfony\Component\Cache\Adapter\ArrayAdapter(),
+            $this->db->container->get('serializer'),
+            function () use (&$builds): BattleView {
+                ++$builds;
+                return $this->db->container->get(BattleView::class);
+            },
+        );
+        $first = $cache->get();
+        self::assertSame($first->json, $cache->get()->json);
+        self::assertSame(1, $builds);
+        $this->store->import(str_replace('Test game', 'Updated title', $json), 'battle-snapshot', 201);
+        $fresh = $cache->get(refresh: true);
+        self::assertNotSame($first->etag, $fresh->etag);
+        self::assertStringContainsString('Updated title', $cache->get()->json);
+        self::assertSame(2, $builds);
+        $cache->invalidate();
+        $cache->get();
+        self::assertSame(3, $builds);
+    }
+
+    public function testPushTestRejectsDifferentBrowserKeys(): void
+    {
+        $endpoint = 'https://fcm.googleapis.com/fcm/send/browser';
+        $this->db->subscriptions->subscribe(hash('sha256', $endpoint), json_encode([
+            'endpoint' => $endpoint,
+            'keys' => ['auth' => str_repeat('b', 22), 'p256dh' => str_repeat('x', 87)],
+        ], JSON_THROW_ON_ERROR));
+        $publisher = $this->db->container->get(Publisher::class);
+        $this->expectException(\Symfony\Component\HttpKernel\Exception\NotFoundHttpException::class);
+        $publisher->test(new SubscriptionRequest($endpoint, new KeysRequest(str_repeat('a', 22), str_repeat('x', 87))));
     }
 
     public function testDuplicateUnlocksAndIgnoredGames(): void

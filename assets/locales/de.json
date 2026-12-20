@@ -1,6 +1,13 @@
 {
     "settings": "Duell-Einstellungen",
     "dashboard": "Übersicht",
+    "sendTest": "Testbenachrichtigung senden",
+    "testInfo": "Eine Testnachricht nur an diesen Browser senden.",
+    "testing": "Wird gesendet…",
+    "testSubscribe": "Aktiviere Benachrichtigungen in diesem Browser auf der Startseite. Falls bereits aktiv, schalte sie aus und wieder ein.",
+    "testAccepted": "Der Push-Dienst hat den Test angenommen. Prüfe die Benachrichtigungen auf deinem Gerät.",
+    "testFailed": "Test fehlgeschlagen. Prüfe Anmeldung, Abonnement und Push-Einstellungen des Servers.",
+    "testLimit": "Zu viele Anfragen. Bitte eine Minute warten.",
     "alerts": "Benachrichtigungen",
     "logout": "Abmelden",
     "saving": "Speichern…",

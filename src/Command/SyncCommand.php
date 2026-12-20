@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AchievementBattle\Command;
 
 use AchievementBattle\Service\BattleApplicationService;
+use AchievementBattle\Service\BattleCache;
 use AchievementBattle\Service\RecordStore;
 use RuntimeException;
 use Symfony\Component\Console\Attribute\Argument;
@@ -20,14 +21,17 @@ final readonly class SyncCommand
     public function __construct(
         private BattleApplicationService $battle,
         private RecordStore $cache,
+        private BattleCache $dashboard,
         private LockFactory $locks,
         private string $rootDirectory,
     ) {
     }
 
     /**
+     * @throws \Psr\Cache\InvalidArgumentException
      * @throws \DateMalformedStringException
      * @throws \Doctrine\DBAL\Exception
+     * @throws \Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException
      * @throws \JsonException
      * @throws \RuntimeException
      * @throws \Symfony\Component\Lock\Exception\LockAcquiringException
@@ -52,6 +56,7 @@ final readonly class SyncCommand
 
         if ($platform === 'steam' && !$offline) {
             $snapshot = $this->battle->refresh();
+            $this->dashboard->get(refresh: true);
             $io->writeln(json_encode($snapshot->sync ?? [], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT));
 
             return 0;
@@ -75,6 +80,9 @@ final readonly class SyncCommand
             throw new RuntimeException('Cannot read console import.');
         }
         $this->cache->import($json, 'console-achievements');
+        if ($this->cache->records->modifiedAt('battle-snapshot') !== null) {
+            $this->dashboard->get(refresh: true);
+        }
         $io->success('PlayStation import complete.');
 
         return 0;

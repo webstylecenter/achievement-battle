@@ -9,7 +9,7 @@ use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity(repositoryClass: BattleUnlockRepository::class)]
 #[ORM\Table(name: 'battle_unlock')]
-#[ORM\Index(name: 'unlock_time', columns: ['player', 'earned'])]
+#[ORM\Index(name: 'unlock_time', columns: ['player', 'platform', 'earned', 'game_id'])]
 #[ORM\Index(name: 'unlock_game', columns: ['player', 'platform', 'game_id'])]
 class BattleUnlock
 {

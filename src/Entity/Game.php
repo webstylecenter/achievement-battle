@@ -8,6 +8,7 @@ use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity(repositoryClass: \AchievementBattle\Repositories\GameRepository::class)]
 #[ORM\Table(name: 'game')]
+#[ORM\Index(name: 'game_name_id', columns: ['name', 'id'])]
 class Game
 {
     #[ORM\Column(nullable: true)]

@@ -78,7 +78,13 @@ final class BattleRecordRepository extends ServiceEntityRepository
     /** @throws \Doctrine\DBAL\Exception */
     public function modifiedAt(string $key): ?int
     {
-        return $this->find($key)?->modified;
+        $modified = $this->createQueryBuilder('r')
+            ->select('r.modified')
+            ->where('r.key = :key')
+            ->setParameter('key', $key)
+            ->getQuery()->getSingleColumnResult()[0] ?? null;
+
+        return is_numeric($modified) ? (int) $modified : null;
     }
 
     /** @throws \Doctrine\DBAL\Exception */

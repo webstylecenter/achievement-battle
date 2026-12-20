@@ -6,6 +6,7 @@ namespace AchievementBattle\Admin\Processor;
 
 use AchievementBattle\Admin\Dto\Request\SettingsRequest;
 use AchievementBattle\Admin\Mapper\SettingsMapper;
+use AchievementBattle\Service\BattleCache;
 use AchievementBattle\Service\EditGuard;
 use AchievementBattle\Service\Settings;
 use AchievementBattle\Shared\Dto\Response\StatusResponse;
@@ -17,6 +18,7 @@ use Override;
 final readonly class SettingsProcessor implements ProcessorInterface
 {
     public function __construct(
+        private BattleCache $dashboard,
         private EditGuard $guard,
         private SettingsMapper $mapper,
         private Settings $settings,
@@ -25,6 +27,9 @@ final readonly class SettingsProcessor implements ProcessorInterface
 
     /**
      * @param SettingsRequest $data
+     * @throws \Psr\Cache\InvalidArgumentException
+     * @throws \Symfony\Component\Lock\Exception\LockAcquiringException
+     * @throws \Symfony\Component\Lock\Exception\LockConflictedException
      * @throws \Doctrine\DBAL\Exception
      * @throws \JsonException
      * @throws \Random\RandomException
@@ -44,6 +49,7 @@ final readonly class SettingsProcessor implements ProcessorInterface
         $preferences = $this->settings->load();
         $this->mapper->apply($preferences, $data);
         $this->settings->save($preferences);
+        $this->dashboard->invalidate();
 
         return new StatusResponse();
     }

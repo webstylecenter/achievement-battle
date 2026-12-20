@@ -14,7 +14,6 @@ use ApiPlatform\Metadata\Get;
         uriTemplate: '/battle',
         output: BattleResponse::class,
         provider: BattleProvider::class,
-        cacheHeaders: ['no_store' => true],
     ),
 ])]
 final class BattleDto

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AchievementBattle\Service;
 
+use AchievementBattle\Entity\PushSubscription;
+use AchievementBattle\Notification\Dto\Request\SubscriptionRequest;
 use AchievementBattle\Notification\Dto\Unlock;
 use AchievementBattle\Repositories\PushSubscriptionRepository;
 use Minishlink\WebPush\Subscription;
@@ -49,25 +51,59 @@ final readonly class Publisher
         }
 
         foreach ($this->subscriptions->recipients() as $row) {
-            try {
-                $subscription = json_decode($row->payload, true);
-                if (!is_array($subscription)) {
-                    continue;
-                }
-                $push = new WebPush(['VAPID' => [
-                    'subject' => $this->subject,
-                    'publicKey' => $this->publicKey,
-                    'privateKey' => $this->privateKey,
-                ]], ['TTL' => 3600], 5, ['allow_redirects' => false]);
-                $report = $push->sendOneNotification(Subscription::create($subscription), $message);
-                if ($report->isSubscriptionExpired()) {
-                    $this->subscriptions->unsubscribe($row->id);
-                } elseif (!$report->isSuccess()) {
-                    error_log('Push delivery failed.');
-                }
-            } catch (Throwable $e) {
-                error_log('Push delivery failed: ' . $e::class);
-            }
+            $this->send($message, $row);
         }
+    }
+
+    /**
+     * @throws \Doctrine\DBAL\Exception
+     * @throws \Symfony\Component\HttpKernel\Exception\NotFoundHttpException
+     * @throws \Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException
+     */
+    public function test(SubscriptionRequest $request): void
+    {
+        $row = $this->subscriptions->find(hash('sha256', $request->endpoint));
+        $stored = $row === null ? null : json_decode($row->payload, true);
+        if (
+            $row === null || !is_array($stored) || ($stored['endpoint'] ?? null) !== $request->endpoint
+            || !is_array($stored['keys'] ?? null)
+            || ($stored['keys']['auth'] ?? null) !== $request->keys->auth
+            || ($stored['keys']['p256dh'] ?? null) !== $request->keys->p256dh
+        ) {
+            throw new \Symfony\Component\HttpKernel\Exception\NotFoundHttpException();
+        }
+        if ($this->privateKey === '' || $this->publicKey === '' || $this->subject === '') {
+            throw new \Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException();
+        }
+        if (!$this->send('{"test":true,"player":"Achievement Battle","achievement":"Test","game":"Web Push"}', $row)) {
+            throw new \Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException();
+        }
+    }
+
+    private function send(string $message, PushSubscription $row): bool
+    {
+        try {
+            $subscription = json_decode($row->payload, true);
+            if (!is_array($subscription)) {
+                return false;
+            }
+            $push = new WebPush(['VAPID' => [
+                'subject' => $this->subject,
+                'publicKey' => $this->publicKey,
+                'privateKey' => $this->privateKey,
+            ]], ['TTL' => 3600], 5, ['allow_redirects' => false]);
+            $report = $push->sendOneNotification(Subscription::create($subscription), $message);
+            if ($report->isSuccess()) {
+                return true;
+            }
+            if ($report->isSubscriptionExpired()) {
+                $this->subscriptions->unsubscribe($row->id);
+            }
+            error_log('Push delivery failed.');
+        } catch (Throwable $e) {
+            error_log('Push delivery failed: ' . $e::class);
+        }
+
+        return false;
     }
 }

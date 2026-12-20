@@ -5,7 +5,7 @@ framework:
         cookie_samesite: lax
     csrf_protection: true
     http_client: ~
-    lock: flock
+    lock: 'flock://%kernel.project_dir%/var/lock'
     rate_limiter:
         subscriptions: { policy: fixed_window, limit: 10, interval: '1 minute' }
     serializer: ~
