@@ -1,5 +1,5 @@
 {
-  "peter": {
+  "left": {
     "playstation": [
       {
         "id": "NPWR_example",
@@ -16,7 +16,7 @@
       }
     ]
   },
-  "florian": {
+  "right": {
     "playstation": []
   }
 }

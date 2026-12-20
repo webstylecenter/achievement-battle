@@ -1,0 +1,211 @@
+/* Dashboard preferences */
+.battle-controls {
+    position: absolute;
+    display: flex;
+    gap: 0.5rem;
+    top: 1.5rem;
+    right: max(1.25rem, calc((100% - 1180px) / 2));
+    z-index: 20;
+}
+
+.source-badge {
+    display: inline-flex;
+    width: 1.75rem;
+    height: 1.5rem;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    margin-right: 0.35rem;
+    vertical-align: middle;
+}
+
+.source-badge img {
+    width: 1.35rem;
+    height: 1.35rem;
+}
+
+@media (max-width: 600px) {
+    .battle-controls {
+        top: 0.85rem;
+        right: 0.85rem;
+    }
+}
+
+.language-switch {
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 999px;
+    color: #fff;
+    background: transparent;
+    padding: 0.6rem;
+    cursor: pointer;
+    backdrop-filter: blur(12px);
+    font: inherit;
+    font-weight: 700;
+
+    option {
+        background: #102f54;
+    }
+}
+
+.gear {
+    width: 3rem;
+    height: 3rem;
+    display: grid;
+    place-items: center;
+    background: var(--panel);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 50%;
+    cursor: pointer;
+    &:hover {
+        color: var(--gold);
+        border-color: currentColor;
+    }
+}
+
+#preferences {
+    position: absolute;
+    inset: 5rem max(1.25rem, calc((100% - 1180px) / 2)) auto auto;
+    margin: 0;
+    width: min(22rem, 100% - 2.5rem);
+    max-height: calc(100dvh - 6rem);
+    padding: 0.4rem;
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+    background: var(--panel-strong);
+    color: var(--text);
+    box-shadow: var(--shadow);
+
+    details + details {
+        border-top: 1px solid var(--line);
+    }
+
+    summary,
+    button {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.85rem;
+        cursor: pointer;
+        border-radius: 0.65rem;
+        font: inherit;
+        text-align: left;
+        &:hover {
+            background: var(--line);
+        }
+    }
+
+    summary {
+        list-style: none;
+        font-weight: 600;
+        &::-webkit-details-marker {
+            display: none;
+        }
+        &::after {
+            content: '';
+            flex: none;
+            width: 0.45rem;
+            height: 0.45rem;
+            margin-left: auto;
+            border: solid var(--muted);
+            border-width: 0 2px 2px 0;
+            transform: rotate(45deg);
+            transition: transform 0.18s;
+        }
+    }
+
+    details[open] summary::after {
+        transform: rotate(225deg);
+    }
+
+    svg {
+        width: 1.2rem;
+        flex: none;
+        fill: none;
+        stroke: var(--left);
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+
+    .current {
+        margin-left: auto;
+        font-size: 0.8rem;
+        color: var(--muted);
+        text-align: right;
+    }
+    summary:has(.current)::after {
+        margin-left: 0;
+    }
+
+    .choices,
+    .push-settings {
+        margin: 0 0.6rem 0.65rem 1.4rem;
+        padding-left: 0.65rem;
+        border-left: 1px solid var(--line);
+    }
+
+    button {
+        width: 100%;
+        background: transparent;
+        border: 0;
+        padding: 0.7rem;
+        font-size: 0.92rem;
+    }
+
+    button[aria-pressed='true'] {
+        color: var(--left);
+        background: rgba(75, 188, 255, 0.12);
+        &::after {
+            content: '✓';
+            margin-left: auto;
+        }
+    }
+
+    .platform-icons {
+        display: flex;
+        gap: 0.25rem;
+        min-width: 2.5rem;
+        img {
+            width: 1.1rem;
+            height: 1.1rem;
+        }
+    }
+
+    p {
+        margin: 0.5rem;
+        color: var(--muted);
+        font-size: 0.85rem;
+        line-height: 1.5;
+        overflow-wrap: anywhere;
+    }
+
+    .platform-warning {
+        color: var(--gold);
+    }
+    .push-settings button {
+        background: var(--gold);
+        color: var(--bg);
+        justify-content: center;
+        font-weight: 700;
+        &:disabled {
+            opacity: 0.6;
+            cursor: default;
+        }
+    }
+}
+
+@supports (interpolate-size: allow-keywords) {
+    @media (prefers-reduced-motion: no-preference) {
+        #preferences details::details-content {
+            interpolate-size: allow-keywords;
+            height: 0;
+            overflow: clip;
+            transition:
+                height 0.2s ease,
+                content-visibility 0.2s allow-discrete;
+        }
+        #preferences details[open]::details-content {
+            height: auto;
+        }
+    }
+}

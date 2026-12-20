@@ -60,28 +60,28 @@ test('PlayStation uses the authenticated account for Online ID me without search
 
 test('legacy imports retain PlayStation data but drop Xbox and keep sync timestamps', () => {
     const current = {
-        peter: {
+        left: {
             playstation: [{ id: 'existing', achievements: [] }],
             xbox: [{ id: 'old-xbox' }],
         },
-        florian: { xbox: [] },
-        _sync: { playstation: { peter: '2026-12-10T12:00:00.000Z' } },
+        right: { xbox: [] },
+        _sync: { playstation: { left: '2026-12-10T12:00:00.000Z' } },
     };
 
     const next = preparePlayStationImport(current);
 
-    assert.deepEqual(next.peter.playstation, current.peter.playstation);
-    assert.deepEqual(next.florian, {});
+    assert.deepEqual(next.left.playstation, current.left.playstation);
+    assert.deepEqual(next.right, {});
     assert.deepEqual(next._sync.playstation, current._sync.playstation);
-    assert.equal('xbox' in next.peter, false);
+    assert.equal('xbox' in next.left, false);
 });
 
 test('older PlayStation imports without sync metadata are accepted', () => {
     const next = preparePlayStationImport({
-        peter: { playstation: [{ id: 'legacy', achievements: [] }] },
+        left: { playstation: [{ id: 'legacy', achievements: [] }] },
     });
 
-    assert.equal(next.peter.playstation[0].id, 'legacy');
+    assert.equal(next.left.playstation[0].id, 'legacy');
     assert.deepEqual(next._sync.playstation, {});
 });
 
@@ -91,7 +91,7 @@ test('console imports are group-readable but PSN tokens remain private', async (
     try {
         const importPath = join(directory, 'import', 'console-achievements.json');
         const tokenPath = join(directory, 'import', 'psn-tokens.json');
-        await writePrivateJson(importPath, { peter: {} }, 0o640);
+        await writePrivateJson(importPath, { left: {} }, 0o640);
         await writePrivateJson(tokenPath, { refreshToken: 'example' });
 
         assert.equal((await stat(importPath)).mode & 0o777, 0o640);

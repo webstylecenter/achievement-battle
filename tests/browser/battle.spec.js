@@ -1,0 +1,154 @@
+import { test, expect } from '@playwright/test'
+test.beforeEach(async ({ page }) => {
+    await page.route('https://**', (route) =>
+        route.fulfill({ path: 'public/assets/game-fallback.svg', contentType: 'image/svg+xml' }),
+    )
+})
+for (const width of [320, 390, 1400]) {
+    test('Dashboard at ' + width, async ({ page }) => {
+        const errors = []
+        page.on('pageerror', (error) => errors.push(error.message))
+        await page.setViewportSize({ width, height: 900 })
+        await page.goto('/')
+        await expect(page.locator('.counter')).toHaveText(['1', '2'])
+        await expect(page.locator('.stat-card:not(.history-card)')).toHaveCount(5)
+        if (width <= 390) {
+            const controls = await page.locator('.battle-controls').boundingBox()
+            const title = await page.locator('.hero .eyebrow').boundingBox()
+            expect(controls.y + controls.height).toBeLessThanOrEqual(title.y)
+            const right = await page.locator('#monthly-right-name').boundingBox()
+            expect(right.x + right.width).toBeLessThanOrEqual(width)
+        }
+        await page.locator('#monthly-history-toggle').click()
+        await expect(page.locator('#monthly-history')).toBeVisible()
+        await page.locator('[value=week]').click()
+        await page.locator('.gear').click()
+        await expect(page.locator('.fighter-loading')).toHaveCount(0)
+        await page.locator('#notifications-toggle').click()
+        await expect(page.locator('.push-settings button')).toBeVisible()
+        await expect(page.locator('.history-week span')).toHaveCount(7)
+        await page.locator('#platform-toggle').click()
+        await expect(page.locator('.push-settings button')).toBeHidden()
+        await expect(page.locator('[data-platform=playstation]')).toBeVisible()
+        await expect
+            .poll(() => page.locator('#preferences').evaluate((el) => el.scrollHeight - el.clientHeight))
+            .toBeLessThanOrEqual(1)
+        await page.locator('[data-platform=playstation]').click()
+        await expect(page.locator('#shared-games-section')).toBeHidden()
+        await expect(page.locator('.counter')).toHaveText(['0', '0'])
+        await page.locator('#platform-toggle').click()
+        await page.locator('[data-platform=pc]').click()
+        await expect(page.locator('.counter')).toHaveText(['1', '2'])
+        expect(errors).toEqual([])
+    })
+}
+test('Admin login, CSRF, filters, settings and image override', async ({ page }) => {
+    await page.goto('/admin/')
+    await expect(page).toHaveURL(/\/admin\/login$/)
+    await expect(page.locator('[name=_username]')).toHaveValue('')
+    await page.locator('[name=_username]').fill('admin')
+    await page.locator('[name=_password]').fill('test-battle-only')
+    await page.getByText('Sign in').click()
+    await expect(page.getByRole('heading', { name: 'Battle settings' })).toBeVisible()
+    const rejected = await page.request.post('/api/admin/games/10', { multipart: { ignored: 'on' } })
+    expect(rejected.status()).toBe(403)
+    const settings = await (await page.request.get('/api/admin/settings')).json()
+    expect(settings).not.toHaveProperty('apiKey')
+    const invalid = await page.request.post('/api/admin/settings', {
+        headers: { 'X-CSRF-Token': settings.token },
+        multipart: {
+            ...Object.fromEntries(settings.fields.map((field) => [field.key, String(field.value)])),
+            STEAM_LANGUAGE: 'english',
+            STEAM_CONCURRENCY: '7',
+        },
+    })
+    expect(invalid.status()).toBe(400)
+    await page.locator('[name=SCORE_BASE_POINTS]').fill('12')
+    await page.getByText('Save settings').click()
+    await expect(page.getByText(/Saved. Run/)).toBeVisible()
+    await page.reload()
+    await expect(page.locator('[name=SCORE_BASE_POINTS]')).toHaveValue('12')
+    await expect(page.locator('a[href="/notifications"], a[href="/"]')).toHaveCount(0)
+    await page.locator('a[href="#images"]').click()
+    await expect(page.locator('input[type=file]').first()).toBeVisible()
+    await page.route('https://cdn.akamai.steamstatic.com/steam/apps/*/header.jpg', (route) => {
+        if (route.request().url().endsWith('/10/header.jpg')) return route.fulfill({ status: 404 })
+        return route.fulfill({ path: 'public/assets/fighters/left.webp', contentType: 'image/webp' })
+    })
+    await page.locator('a[href="#games"]').click()
+    await expect(page.locator('form[action$="/10"] img')).toHaveAttribute('src', '/assets/game-fallback.svg')
+    for (const id of [12, 1454400]) {
+        const image = page.locator(`form[action$="/${id}"] img`)
+        await image.scrollIntoViewIfNeeded()
+        await expect.poll(() => image.evaluate((img) => img.naturalWidth)).toBeGreaterThan(0)
+        await expect(image).toHaveAttribute(
+            'src',
+            `https://cdn.akamai.steamstatic.com/steam/apps/${id}/header.jpg`,
+        )
+    }
+    await page.getByLabel('Missing Steam thumbnail').check()
+    await expect(page.locator('form.game strong')).toHaveText(['Test game'])
+    await expect(page.locator('form.game')).toHaveAttribute('action', '/api/admin/games/10')
+    await page.getByLabel('Missing Steam thumbnail').uncheck()
+    await page.getByLabel('Ignored only').check()
+    await expect(page.locator('form.game')).toHaveCount(1)
+    await expect(page.locator('form.game')).toContainText('Cookie Clicker')
+    await page.getByLabel('Ignored only').uncheck()
+    await page.locator('input[type=search]').fill('Test game')
+    await expect(page.locator('form.game')).toHaveCount(1)
+    await expect(page.locator('form.game')).toContainText('Test game')
+    await page.locator('input[name=cover]').setInputFiles('public/assets/fighters/left.webp')
+    await page.locator('form.game button').click()
+    await expect(page.locator('form.game img')).toHaveAttribute('src', /^\/uploads\//)
+    const snapshot = (await (await page.request.get('/api/battle')).json()).snapshot
+    expect(snapshot.players[0].recent_games[0].image).toMatch(/^\/uploads\//)
+    await page.getByText('Sign out').click()
+    await expect(page).toHaveURL(/8091\/$/)
+})
+
+test('A live unlock displays the player, achievement and game', async ({ page }) => {
+    await page.route('**/api/battle', async (route) => {
+        const response = await route.fetch()
+        const data = await response.json()
+        await route.fulfill({ json: { ...data, hub: '/events' } })
+    })
+    await page.route('**/events?*', (route) =>
+        route.fulfill({
+            contentType: 'text/event-stream',
+            body: 'data: {"player":"Left","achievement":"Second","game":"Test game"}\n\n',
+        }),
+    )
+    await page.goto('/')
+    await expect(page.locator('.toasts article').first()).toHaveText('Left unlocked Second · Test game')
+})
+
+for (const locale of ['de-AT', 'nl-NL']) {
+    test.describe(locale, () => {
+        test.use({ locale })
+        test('Browser language and persistent switch', async ({ page }) => {
+            await page.setViewportSize({ width: 390, height: 900 })
+            await page.goto('/')
+            await page.locator('.gear').click()
+            const selector = page.locator('#language-toggle')
+            const german = locale === 'de-AT'
+            await expect(selector).toContainText(german ? 'DE' : 'EN')
+            await expect(page.locator('#comparison h2')).toHaveText(
+                german ? 'Duellstatistik' : 'Battle statistics',
+            )
+            await page.locator('#platform-toggle').click()
+            await page.locator('[data-platform=pc]').click()
+            await selector.click()
+            await page.getByRole('button', { name: german ? 'English' : 'Deutsch' }).click()
+            await expect(page.locator('#platform-toggle')).toContainText('Steam')
+            await expect(page.locator('#comparison h2')).toHaveText(
+                german ? 'Battle statistics' : 'Duellstatistik',
+            )
+            await page.locator('[value=week]').click()
+            await expect(page.locator('.history-week span').first()).toHaveText(german ? 'Mon' : 'Mo')
+            await page.reload()
+            await expect(selector).toContainText(german ? 'EN' : 'DE')
+            await page.goto('/admin/login')
+            await expect(page.getByRole('button')).toHaveText(german ? 'Sign in' : 'Anmelden')
+        })
+    })
+}

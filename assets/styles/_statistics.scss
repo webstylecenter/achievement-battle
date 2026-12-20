@@ -1,0 +1,451 @@
+.section {
+    padding: 6rem 1.25rem 0;
+}
+
+.section-compact {
+    padding-bottom: 5rem;
+}
+
+.section-heading {
+    max-width: 760px;
+    margin-bottom: 1.8rem;
+}
+
+.section-heading h2 {
+    margin-bottom: 0.65rem;
+    font-size: clamp(2rem, 5vw, 3.3rem);
+    letter-spacing: -0.045em;
+}
+
+.section-heading > p:not(.eyebrow) {
+    color: var(--muted);
+    line-height: 1.65;
+}
+
+.stats-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.stats-grid > .stat-card {
+    flex: 1 1 30%;
+}
+
+.stats-grid:has(> :nth-child(5)) > :nth-child(-n+2) {
+    flex-basis: 45%;
+}
+
+.stat-winner {
+    color: var(--gold);
+}
+
+.stat-card,
+.player-recent,
+.rare-column,
+.shared-row,
+.config-note {
+    border: 1px solid var(--line);
+    background: var(--panel);
+    box-shadow: var(--shadow);
+}
+
+.stat-card {
+    padding: 1.25rem;
+    border-radius: 20px;
+}
+
+.stat-card .stat-title {
+    color: var(--muted);
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+.stat-comparison {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 0.5rem;
+    align-items: baseline;
+    margin-top: 0.9rem;
+}
+
+.stat-comparison strong {
+    font-size: clamp(1.5rem, 3vw, 2.4rem);
+}
+
+.stat-comparison strong:last-child {
+    text-align: right;
+}
+
+.stat-comparison span {
+    color: rgba(255, 255, 255, 0.3);
+    font-size: 0.7rem;
+    font-weight: 900;
+}
+
+.stat-names {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 0.3rem;
+    color: var(--muted);
+    font-size: 0.72rem;
+}
+
+.recent-columns,
+.rarity-columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+}
+
+.player-recent,
+.rare-column {
+    padding: 1.3rem;
+    border-radius: 24px;
+}
+
+.panel-title {
+    margin-bottom: 1rem;
+    font-size: 1.35rem;
+}
+
+.game-cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.8rem;
+}
+
+.game-card {
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: rgba(0, 0, 0, 0.17);
+}
+
+.game-card img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 460 / 215;
+    object-fit: cover;
+    background: var(--panel-strong);
+}
+
+.game-card-body {
+    padding: 0.8rem;
+}
+
+.game-card strong {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: 0.9rem;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+.game-card span {
+    display: block;
+    margin-top: 0.35rem;
+    color: var(--muted);
+    font-size: 0.75rem;
+}
+
+.shared-games {
+    display: grid;
+    gap: 0.75rem;
+}
+
+.shared-row {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr) minmax(0, 1fr);
+    overflow: hidden;
+    border-radius: 20px;
+}
+
+.shared-game-info {
+    position: relative;
+    min-height: 120px;
+    display: flex;
+    align-items: flex-end;
+    overflow: hidden;
+    background: var(--panel-strong);
+}
+
+.shared-game-cover {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.shared-game-info::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, transparent 12%, rgba(7, 17, 31, 0.96));
+}
+
+.shared-game-copy {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    padding: 1rem;
+}
+
+.shared-game-info strong,
+.shared-game-info span {
+    position: relative;
+    z-index: 1;
+}
+
+.shared-game-info strong {
+    display: block;
+    line-height: 1.2;
+}
+
+.shared-game-info span {
+    display: block;
+    margin-top: 0.25rem;
+    color: var(--muted);
+    font-size: 0.72rem;
+}
+
+.shared-player {
+    padding: 1rem 1.15rem;
+    border-left: 1px solid var(--line);
+}
+
+.shared-player.winner {
+    background: rgba(112, 225, 161, 0.055);
+}
+
+.shared-player-top {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    align-items: baseline;
+}
+
+.shared-player-top strong {
+    font-size: 1.15rem;
+}
+
+.shared-player-top span,
+.shared-player small {
+    color: var(--muted);
+}
+
+.shared-player small {
+    display: block;
+    margin-top: 0.55rem;
+}
+
+.micro-progress {
+    height: 7px;
+    margin-top: 0.8rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.07);
+}
+
+.micro-progress span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #62b6ff, #9d7bff);
+}
+
+.rare-list {
+    display: grid;
+    gap: 0.75rem;
+}
+
+.rare-item {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr) auto;
+    gap: 0.85rem;
+    align-items: center;
+    padding: 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: rgba(0, 0, 0, 0.14);
+}
+
+.rare-item img {
+    width: 72px;
+    height: 48px;
+    border-radius: 10px;
+    object-fit: cover;
+}
+
+.rare-item strong,
+.rare-item span {
+    display: block;
+}
+
+.rare-item strong {
+    font-size: 0.9rem;
+}
+
+.rare-item span {
+    margin-top: 0.22rem;
+    color: var(--muted);
+    font-size: 0.73rem;
+}
+
+.latest-achievement {
+    overflow-wrap: anywhere;
+}
+
+.latest-achievement > .source-badge {
+    display: inline-flex;
+    margin: 0;
+}
+
+.rarity-percent {
+    color: var(--gold);
+    font-size: 0.86rem;
+    font-weight: 900;
+    white-space: nowrap;
+}
+
+.config-note {
+    padding: 1.2rem 1.35rem;
+    border-radius: 18px;
+    color: var(--muted);
+    font-size: 0.85rem;
+    line-height: 1.6;
+}
+
+.config-note strong {
+    color: var(--text);
+}
+
+.fighter-loading {
+    display: grid;
+    place-items: center;
+}
+
+.fighter-skeleton {
+    width: 72%;
+    height: 55%;
+    border-radius: 24px;
+    background: linear-gradient(100deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.035));
+    background-size: 220% 100%;
+    animation: shimmer 1.6s linear infinite;
+}
+
+.error-card {
+    grid-column: 1 / -1;
+    padding: 1.5rem;
+    border: 1px solid rgba(255, 107, 154, 0.32);
+    border-radius: 20px;
+    background: rgba(255, 107, 154, 0.08);
+}
+
+.error-card code {
+    color: var(--gold);
+}
+
+.confetti {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    pointer-events: none;
+}
+
+.confetti-piece {
+    position: absolute;
+    top: -10vh;
+    width: 9px;
+    height: 17px;
+    opacity: 0;
+    animation: confetti-fall var(--duration) linear var(--delay) forwards;
+    transform: translate3d(0, 0, 0) rotate(var(--rotation));
+}
+
+@keyframes portrait-enter-left {
+    0% {
+        transform: translateX(-108%) scale(1.04);
+    }
+
+    78% {
+        transform: translateX(2.5%) scale(1.01);
+    }
+
+    100% {
+        transform: translateX(0) scale(1);
+    }
+}
+
+@keyframes portrait-enter-right {
+    0% {
+        transform: translateX(108%) scale(1.04);
+    }
+
+    78% {
+        transform: translateX(-2.5%) scale(1.01);
+    }
+
+    100% {
+        transform: translateX(0) scale(1);
+    }
+}
+
+@keyframes versus-shake {
+    0%, 100% {
+        transform: translate3d(0, 0, 0);
+    }
+
+    18% {
+        transform: translate3d(-12px, 4px, 0);
+    }
+
+    36% {
+        transform: translate3d(10px, -5px, 0);
+    }
+
+    54% {
+        transform: translate3d(-7px, 3px, 0);
+    }
+
+    72% {
+        transform: translate3d(5px, -2px, 0);
+    }
+}
+
+@keyframes impact-burst {
+    0% {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(0.1);
+    }
+
+    20% {
+        opacity: 1;
+    }
+
+    100% {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(28);
+    }
+}
+
+@keyframes shimmer {
+    to {
+        background-position: -220% 0;
+    }
+}
+
+@keyframes confetti-fall {
+    0% {
+        opacity: 1;
+        transform: translate3d(0, -5vh, 0) rotate(0deg);
+    }
+
+    100% {
+        opacity: 0.95;
+        transform: translate3d(var(--drift), 115vh, 0) rotate(var(--rotation));
+    }
+}

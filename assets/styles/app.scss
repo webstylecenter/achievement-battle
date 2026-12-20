@@ -1,0 +1,25 @@
+@use 'base';
+@use 'hero';
+@use 'statistics';
+@use 'responsive';
+@use 'platform';
+@use 'history';
+@use 'monthly';
+@use 'admin';
+
+.toasts {
+    position: fixed;
+    right: 1rem;
+    bottom: 1rem;
+    z-index: 20;
+    max-width: min(90vw, 24rem);
+
+    article {
+        padding: 1rem;
+        margin-top: .5rem;
+        border-left: .25rem solid var(--gold);
+        border-radius: .6rem;
+        box-shadow: var(--shadow);
+        background: var(--panel-strong);
+    }
+}

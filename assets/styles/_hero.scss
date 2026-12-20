@@ -1,0 +1,317 @@
+.hero {
+    position: relative;
+    min-height: 100svh;
+    overflow: hidden;
+    display: grid;
+    align-items: center;
+    padding: 4rem 1.25rem 3rem;
+    isolation: isolate;
+}
+
+.versus-portraits {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.portrait-panel {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 58%;
+    overflow: hidden;
+    filter: saturate(1.08) contrast(1.06);
+}
+
+.portrait-panel::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(7, 17, 31, 0.08), rgba(7, 17, 31, 0.72) 72%, rgba(7, 17, 31, 0.98));
+}
+
+.portrait-panel img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0.82;
+    transform: scale(1.08);
+}
+
+.portrait-panel-left {
+    left: 0;
+    clip-path: polygon(0 0, 94% 0, 79% 100%, 0 100%);
+    transform: translateX(-108%);
+    animation: portrait-enter-left 1.05s cubic-bezier(.18,.84,.24,1) 0.05s forwards;
+}
+
+.portrait-panel-left img {
+    object-position: 48% 38%;
+}
+
+.portrait-panel-right {
+    right: 0;
+    clip-path: polygon(21% 0, 100% 0, 100% 100%, 6% 100%);
+    transform: translateX(108%);
+    animation: portrait-enter-right 1.05s cubic-bezier(.18,.84,.24,1) 0.05s forwards;
+}
+
+.portrait-panel-right img {
+    object-position: 50% 38%;
+}
+
+.impact-burst {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    opacity: 0;
+    background: white;
+    box-shadow: 0 0 40px 20px rgba(255, 209, 102, 0.8);
+    transform: translate(-50%, -50%) scale(0.1);
+}
+
+.hero.impact .versus-portraits {
+    animation: versus-shake 0.42s linear;
+}
+
+.hero.impact .impact-burst {
+    animation: impact-burst 0.5s ease-out;
+}
+
+.hero-backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background:
+        linear-gradient(180deg, rgba(7, 17, 31, 0.2), rgba(7, 17, 31, 0.97)),
+        radial-gradient(circle at 28% 35%, rgba(75, 188, 255, 0.18), transparent 32%),
+        radial-gradient(circle at 72% 35%, rgba(255, 107, 154, 0.18), transparent 32%);
+    pointer-events: none;
+}
+
+.hero-content,
+.section {
+    position: relative;
+    z-index: 1;
+    width: min(1180px, 100%);
+    margin: 0 auto;
+}
+
+.eyebrow {
+    margin: 0 0 0.55rem;
+    color: var(--gold);
+    font-size: 0.76rem;
+    font-weight: 800;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+}
+
+h1,
+h2,
+h3,
+p {
+    margin-top: 0;
+}
+
+h1 {
+    margin-bottom: 0.6rem;
+    font-size: clamp(2.5rem, 7vw, 5.6rem);
+    line-height: 0.95;
+    letter-spacing: -0.055em;
+    text-align: center;
+}
+
+.hero > .hero-content > .eyebrow,
+.hero-intro,
+.snapshot-time {
+    text-align: center;
+}
+
+.hero-intro {
+    margin-bottom: 2.5rem;
+    color: var(--muted);
+    font-size: clamp(1rem, 2vw, 1.2rem);
+}
+
+.battle-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 1rem;
+    align-items: stretch;
+}
+
+.fighter {
+    position: relative;
+    overflow: hidden;
+    min-height: 360px;
+    padding: 1.4rem;
+    border: 1px solid var(--line);
+    border-radius: 28px;
+    background: var(--panel);
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(18px);
+}
+
+.fighter::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    opacity: 0.16;
+    background: linear-gradient(145deg, var(--fighter-color), transparent 56%);
+    pointer-events: none;
+}
+
+.fighter[data-player="left"] {
+    --fighter-color: var(--left);
+}
+
+.fighter[data-player="right"] {
+    --fighter-color: var(--right);
+}
+
+.fighter-top {
+    position: relative;
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+}
+
+.avatar {
+    width: 78px;
+    height: 78px;
+    border: 3px solid color-mix(in srgb, var(--fighter-color) 65%, white 10%);
+    border-radius: 22px;
+    object-fit: cover;
+    box-shadow: 0 0 28px color-mix(in srgb, var(--fighter-color) 34%, transparent);
+}
+
+.fighter-name {
+    margin: 0;
+    font-size: clamp(1.45rem, 3vw, 2.1rem);
+    line-height: 1;
+}
+
+.steam-name {
+    margin: 0.4rem 0 0;
+    color: var(--muted);
+    font-size: 0.88rem;
+}
+
+.counter-wrap {
+    position: relative;
+    margin-top: 2.3rem;
+}
+
+.counter {
+    display: block;
+    font-size: clamp(4rem, 9vw, 7.5rem);
+    font-weight: 900;
+    line-height: 0.9;
+    letter-spacing: -0.07em;
+    text-shadow: 0 0 30px color-mix(in srgb, var(--fighter-color) 30%, transparent);
+}
+
+.counter-label {
+    margin-top: 0.75rem;
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+.progress-track {
+    position: relative;
+    height: 18px;
+    margin-top: 1.5rem;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.progress-fill {
+    width: 0;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--fighter-color) 72%, white 8%), var(--fighter-color));
+    box-shadow: 0 0 24px var(--fighter-color);
+}
+
+.mini-stats {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.75rem;
+    margin-top: 1.6rem;
+}
+
+.mini-stat {
+    padding: 0.85rem;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: rgba(0, 0, 0, 0.14);
+}
+
+.mini-stat strong,
+.mini-stat span {
+    display: block;
+}
+
+.mini-stat strong {
+    font-size: 1.05rem;
+}
+
+.mini-stat span {
+    margin-top: 0.18rem;
+    color: var(--muted);
+    font-size: 0.72rem;
+    text-transform: uppercase;
+}
+
+.versus {
+    align-self: center;
+    color: rgba(255, 255, 255, 0.28);
+    font-size: clamp(1.2rem, 3vw, 2rem);
+    font-weight: 900;
+    letter-spacing: -0.04em;
+}
+
+.winner-banner {
+    width: fit-content;
+    margin: 1.5rem auto 0;
+    padding: 0.75rem 1rem;
+    border: 1px solid rgba(255, 209, 102, 0.28);
+    border-radius: 999px;
+    background: rgba(255, 209, 102, 0.09);
+    color: var(--gold);
+    font-weight: 800;
+    box-shadow: 0 0 30px rgba(255, 209, 102, 0.08);
+}
+
+.snapshot-time {
+    margin: 1rem 0 0;
+    color: var(--muted);
+    font-size: 0.78rem;
+}
+
+.scroll-cue {
+    display: flex;
+    width: fit-content;
+    margin: 1.8rem auto 0;
+    gap: 0.6rem;
+    align-items: center;
+    color: var(--muted);
+    font-size: 0.83rem;
+    text-decoration: none;
+}
+
+.scroll-cue span {
+    color: var(--text);
+    font-size: 1.1rem;
+}

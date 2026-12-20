@@ -6,7 +6,9 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const outputPath = resolve(root, 'var/import/console-achievements.json');
 const tokenPath = resolve(root, 'var/import/psn-tokens.json');
-const players = ['peter', 'florian'];
+const players = Object.keys(process.env)
+    .map(name => /^PSN_([A-Z][A-Z0-9_]*)_(?:ACCOUNT|ONLINE)_ID$/.exec(name)?.[1]?.toLowerCase())
+    .filter(Boolean);
 
 function required(value, label) {
     if (typeof value !== 'string' || value.trim() === '') {
@@ -272,7 +274,8 @@ export function preparePlayStationImport(current) {
         },
     };
 
-    for (const key of players) {
+    for (const key of new Set([...players, ...Object.keys(current)])) {
+        if (!/^[a-z][a-z0-9_]*$/.test(key)) continue;
         next[key] = {};
 
         if (Array.isArray(current[key]?.playstation)) {
@@ -286,7 +289,7 @@ export function preparePlayStationImport(current) {
 export async function sync(importPsnAccount = importPsn) {
     const current = await readJson(outputPath, {});
     const next = preparePlayStationImport(current);
-    const accounts = players.filter((key) => (
+    const accounts = [...new Set(players)].filter((key) => (
         process.env['PSN_' + key.toUpperCase() + '_ACCOUNT_ID']
         || process.env['PSN_' + key.toUpperCase() + '_ONLINE_ID']
     ));
