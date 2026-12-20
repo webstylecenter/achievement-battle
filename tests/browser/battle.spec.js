@@ -112,6 +112,7 @@ test('Admin login, CSRF, filters, settings and image override', async ({ page })
     const etag = original.headers().etag
     expect(etag).toBeTruthy()
     expect(original.headers()['cache-control']).toContain('no-cache')
+    expect(original.headers()['cache-control']).toContain('no-store')
     const headers = { 'If-None-Match': etag }
     expect((await page.request.get('/api/battle', { headers })).status()).toBe(304)
     await page.locator('input[name=cover]').setInputFiles('public/assets/fighters/left.webp')
@@ -140,23 +141,67 @@ test('A returning dashboard revalidates the last version and renders changed sco
     await page.goto('/')
     await expect(page.locator('.counter')).toHaveText(['1', '2'])
     updated = true
-    await page.evaluate(() => window.dispatchEvent(new Event('pageshow')))
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })))
     await expect(page.locator('.counter')).toHaveText(['17', '2'])
 })
 
-test('A live unlock displays the player, achievement and game', async ({ page }) => {
-    await page.route('**/api/battle', async (route) => {
-        const response = await route.fetch()
-        const data = await response.json()
-        await route.fulfill({ json: { ...data, hub: '/events' } })
+test('A push during the first load immediately requests the published snapshot', async ({ page }) => {
+    const battle = await (await page.request.get('/api/battle')).json()
+    await page.addInitScript(() => {
+        const original = window.fetch
+        window.fetch = (url, options) => {
+            if (url === '/api/battle') window.battleCacheMode = options?.cache
+            return original(url, options)
+        }
     })
-    await page.route('**/events?*', (route) =>
-        route.fulfill({
+    let first = true
+    await page.route('**/api/battle', async (route) => {
+        if (first) {
+            first = false
+            expect(route.request().headers()['if-none-match']).toBeUndefined()
+            await page.evaluate(() =>
+                navigator.serviceWorker.dispatchEvent(
+                    new MessageEvent('message', { data: { type: 'battle-updated' } }),
+                ),
+            )
+            return route.fulfill({ json: battle, headers: { ETag: '"old"' } })
+        }
+        battle.snapshot.players[0].platform_scores.pc.achievement_count = 23
+        await route.fulfill({ json: battle, headers: { ETag: '"new"' } })
+    })
+    await page.goto('/')
+    await expect(page.locator('.counter')).toHaveText(['23', '2'])
+    expect(await page.evaluate(() => window.battleCacheMode)).toBe('no-store')
+})
+
+test('Opening mid-sync retries until the new snapshot is ready without push', async ({ page }) => {
+    const battle = await (await page.request.get('/api/battle')).json()
+    let requests = 0
+    await page.route('**/api/battle', async (route) => {
+        requests++
+        if (requests === 1)
+            return route.fulfill({ json: battle, headers: { 'X-Battle-Sync': 'running', ETag: '"old"' } })
+        if (requests === 2) return route.fulfill({ status: 304, headers: { 'X-Battle-Sync': 'running' } })
+        battle.snapshot.players[0].platform_scores.pc.achievement_count = 19
+        await route.fulfill({ json: battle, headers: { ETag: '"new"' } })
+    })
+    await page.goto('/')
+    await expect(page.locator('.counter')).toHaveText(['1', '2'])
+    await expect(page.locator('.counter')).toHaveText(['19', '2'], { timeout: 8000 })
+})
+
+test('A live unlock displays the message and refreshes the score', async ({ page }) => {
+    const data = await (await page.request.get('/api/battle')).json()
+    await page.route('**/api/battle', (route) => route.fulfill({ json: { ...data, hub: '/events' } }))
+    await page.route('**/events?*', (route) => {
+        data.snapshot.players[0].platform_scores.pc.achievement_count = 29
+        return route.fulfill({
             contentType: 'text/event-stream',
             body: 'data: {"player":"Left","achievement":"Second","game":"Test game"}\n\n',
-        }),
-    )
+        })
+    })
     await page.goto('/')
+    await expect(page.locator('.counter')).toHaveText(['29', '2'])
     await expect(page.locator('.toasts article').first()).toHaveText('Left unlocked Second · Test game')
 })
 

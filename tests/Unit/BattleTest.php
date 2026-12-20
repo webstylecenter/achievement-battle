@@ -69,7 +69,12 @@ final class BattleTest extends TestCase
         self::assertSame($first->json, $cache->get()->json);
         self::assertSame(1, $builds);
         $this->store->import(str_replace('Test game', 'Updated title', $json), 'battle-snapshot', 201);
+        $cache->markSync(true);
+        self::assertTrue($cache->syncing());
+        self::assertSame($first->etag, $cache->get()->etag);
         $fresh = $cache->get(refresh: true);
+        $cache->markSync(false);
+        self::assertFalse($cache->syncing());
         self::assertNotSame($first->etag, $fresh->etag);
         self::assertStringContainsString('Updated title', $cache->get()->json);
         self::assertSame(2, $builds);
@@ -136,6 +141,9 @@ final class BattleTest extends TestCase
         self::assertSame(0, $client->getRequestsCount());
         $cache->import(json_encode(['data' => ['achievements' => [$old, $new]]], JSON_THROW_ON_ERROR), $key);
         $cache->import(json_encode(['data' => ['achievements' => [$old, $new]]], JSON_THROW_ON_ERROR), $key);
+        self::assertSame(0, $client->getRequestsCount());
+        $publisher->flush();
+        $publisher->flush();
         self::assertSame(1, $client->getRequestsCount());
         parse_str($response->getRequestOptions()['body'], $body);
         self::assertSame('urn:battle:achievements', $body['topic']);

@@ -1,3 +1,5 @@
+self.addEventListener('install', (event) => event.waitUntil(self.skipWaiting()))
+self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()))
 self.addEventListener('message', (event) => {
     const language = event.data?.language
     if (language === 'de' || language === 'en') {
@@ -21,7 +23,14 @@ async function showUnlock({ player, achievement, game, test }) {
             : `${player} unlocked ${achievement}`
     await self.registration.showNotification(title, { body: game, icon: '/assets/favicon.svg' })
 }
-self.addEventListener('push', (event) => event.waitUntil(showUnlock(event.data.json())))
+async function refreshDashboards() {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    for (const client of windows) client.postMessage({ type: 'battle-updated' })
+}
+self.addEventListener('push', (event) => {
+    const unlock = event.data.json()
+    event.waitUntil(Promise.all([showUnlock(unlock), !unlock.test && refreshDashboards()]))
+})
 self.addEventListener('notificationclick', (event) => {
     event.notification.close()
     event.waitUntil(self.clients.openWindow('/'))
