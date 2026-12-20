@@ -6,6 +6,7 @@ namespace AchievementBattle\Command;
 
 use AchievementBattle\Service\BattleApplicationService;
 use AchievementBattle\Service\BattleCache;
+use AchievementBattle\Service\Publisher;
 use AchievementBattle\Service\RecordStore;
 use RuntimeException;
 use Symfony\Component\Console\Attribute\Argument;
@@ -23,6 +24,7 @@ final readonly class SyncCommand
         private RecordStore $cache,
         private BattleCache $dashboard,
         private LockFactory $locks,
+        private Publisher $publisher,
         private string $rootDirectory,
     ) {
     }
@@ -54,17 +56,48 @@ final readonly class SyncCommand
             throw new RuntimeException('Another sync or import is running.');
         }
 
-        if ($platform === 'steam' && !$offline) {
-            $snapshot = $this->battle->refresh();
-            $this->dashboard->get(refresh: true);
-            $io->writeln(json_encode($snapshot->sync ?? [], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT));
-
-            return 0;
-        }
-        if ($platform !== 'playstation') {
+        $steam = $platform === 'steam' && !$offline;
+        if (!$steam && $platform !== 'playstation') {
             throw new RuntimeException('Use steam or playstation [--offline].');
         }
 
+        $this->dashboard->markSync(true);
+        try {
+            if ($steam) {
+                $snapshot = $this->battle->refresh();
+            } else {
+                $this->importPlayStation($offline);
+                if ($this->cache->records->modifiedAt('battle-snapshot') === null) {
+                    $io->success('PlayStation import complete.');
+                    return 0;
+                }
+            }
+            $this->dashboard->get(refresh: true);
+        } finally {
+            $this->dashboard->markSync(false);
+        }
+
+        $this->publisher->flush();
+        if (isset($snapshot)) {
+            $io->writeln(json_encode($snapshot->sync ?? [], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT));
+        } else {
+            $io->success('PlayStation import complete.');
+        }
+
+        return 0;
+    }
+
+    /**
+     * @throws \Doctrine\DBAL\Exception
+     * @throws \JsonException
+     * @throws \RuntimeException
+     * @throws \Symfony\Component\Process\Exception\InvalidArgumentException
+     * @throws \Symfony\Component\Process\Exception\LogicException
+     * @throws \Symfony\Component\Process\Exception\RuntimeException
+     * @throws \Symfony\Component\Serializer\Exception\ExceptionInterface
+     */
+    private function importPlayStation(bool $offline): void
+    {
         if (!$offline) {
             $process = new Process(
                 ['node', '--env-file=.env.console', 'tools/console-importer/sync.mjs'],
@@ -80,11 +113,5 @@ final readonly class SyncCommand
             throw new RuntimeException('Cannot read console import.');
         }
         $this->cache->import($json, 'console-achievements');
-        if ($this->cache->records->modifiedAt('battle-snapshot') !== null) {
-            $this->dashboard->get(refresh: true);
-        }
-        $io->success('PlayStation import complete.');
-
-        return 0;
     }
 }

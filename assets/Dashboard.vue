@@ -19,14 +19,24 @@ let stream
 let timer
 let etag
 let loading = false
+let pending = false
+let disposed = false
 async function refresh() {
-    if (loading || document.hidden) return
+    if (disposed || document.hidden) return
+    if (loading) {
+        pending = true
+        return
+    }
+    clearTimeout(timer)
+    let delay = 60000
     loading = true
     try {
         const response = await fetch('/api/battle', {
-            cache: 'no-cache',
+            cache: 'no-store',
+            signal: AbortSignal.timeout(15000),
             headers: etag ? { 'If-None-Match': etag } : {},
         })
+        if (response.headers.get('X-Battle-Sync') === 'running') delay = 2000
         if (response.status === 304 && data.value) return
         if (!response.ok) throw Error('noData')
         const version = response.headers.get('ETag')
@@ -42,27 +52,47 @@ async function refresh() {
             url.searchParams.set('topic', 'urn:battle:achievements')
             stream = new EventSource(url)
             stream.onmessage = (event) => {
+                refresh()
                 const message = JSON.parse(event.data)
                 messages.value.push(message)
                 setTimeout(() => messages.value.shift(), 7000)
             }
         }
     } catch (e) {
-        if (!data.value) error.value = e.message
+        delay = 5000
+        if (!data.value) error.value = e.message === 'two' ? 'two' : 'noData'
     } finally {
         loading = false
+        if (pending) {
+            pending = false
+            refresh()
+        } else if (!disposed && !document.hidden) {
+            timer = setTimeout(refresh, delay)
+        }
     }
 }
+function onPush(event) {
+    if (event.data?.type === 'battle-updated') refresh()
+}
+function onPageShow(event) {
+    if (event.persisted) refresh()
+}
 onMounted(() => {
-    refresh()
-    timer = setInterval(refresh, 60000)
+    navigator.serviceWorker?.addEventListener('message', onPush)
     document.addEventListener('visibilitychange', refresh)
-    window.addEventListener('pageshow', refresh)
+    window.addEventListener('pageshow', onPageShow)
+    window.addEventListener('focus', refresh)
+    window.addEventListener('online', refresh)
+    refresh()
 })
 onUnmounted(() => {
-    clearInterval(timer)
+    disposed = true
+    clearTimeout(timer)
+    navigator.serviceWorker?.removeEventListener('message', onPush)
     document.removeEventListener('visibilitychange', refresh)
-    window.removeEventListener('pageshow', refresh)
+    window.removeEventListener('pageshow', onPageShow)
+    window.removeEventListener('focus', refresh)
+    window.removeEventListener('online', refresh)
     stream?.close()
 })
 </script>

@@ -32,9 +32,13 @@ final readonly class BattleProvider implements ProviderInterface
     #[Override]
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): JsonResponse
     {
+        $syncing = $this->cache->syncing();
         $entry = $this->cache->get();
         $response = JsonResponse::fromJsonString($entry->json);
-        $response->headers->set('Cache-Control', 'private, no-cache, must-revalidate');
+        $response->headers->set('Cache-Control', 'private, no-cache, no-store, must-revalidate');
+        if ($syncing) {
+            $response->headers->set('X-Battle-Sync', 'running');
+        }
         $response->setEtag($entry->etag, true);
         $request = $this->requests->getCurrentRequest();
         if ($request !== null) {

@@ -17,6 +17,7 @@ use Symfony\Component\Serializer\SerializerInterface;
 
 final readonly class BattleCache
 {
+    private const string SYNC = 'battle.sync.running';
     private const string KEY = 'battle.response.v2';
 
     /** @param Closure(): BattleView $view */
@@ -26,6 +27,22 @@ final readonly class BattleCache
         private SerializerInterface $serializer,
         #[AutowireServiceClosure(BattleView::class)] private Closure $view,
     ) {
+    }
+
+    /** @throws \Psr\Cache\InvalidArgumentException */
+    public function markSync(bool $running): void
+    {
+        if ($running) {
+            $this->pool->save($this->pool->getItem(self::SYNC)->set(true)->expiresAfter(3600));
+        } else {
+            $this->pool->deleteItem(self::SYNC);
+        }
+    }
+
+    /** @throws \Psr\Cache\InvalidArgumentException */
+    public function syncing(): bool
+    {
+        return $this->pool->hasItem(self::SYNC);
     }
 
     /**

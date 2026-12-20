@@ -100,7 +100,7 @@ final readonly class UnlockLedger
         if ($notify) {
             $title ??= $platform === 'steam' ? $this->games->byId((int) $id)?->name : null;
             $names = array_column($this->config->players(), 'shortName', 'key');
-            $this->publisher->publish(new Unlock($name, $title ?? $id, $names[$player] ?? ucfirst($player)));
+            $this->publisher->queue(new Unlock($name, $title ?? $id, $names[$player] ?? ucfirst($player)));
         }
     }
 }

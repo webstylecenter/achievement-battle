@@ -17,24 +17,45 @@ use Symfony\Component\Mercure\Update;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Throwable;
 
-final readonly class Publisher
+final class Publisher
 {
+    /** @var list<Unlock> */
+    private array $pending = [];
+
     public function __construct(
-        #[Autowire('%env(VAPID_PRIVATE_KEY)%')] private string $privateKey,
-        #[Autowire('%env(VAPID_PUBLIC_KEY)%')] private string $publicKey,
-        #[Autowire('%env(VAPID_SUBJECT)%')] private string $subject,
-        private PushSubscriptionRepository $subscriptions,
-        #[Autowire('%env(MERCURE_JWT)%')] private string $token,
-        #[Autowire('%env(MERCURE_URL)%')] private string $url,
-        private ?HttpClientInterface $http = null,
+        #[Autowire('%env(VAPID_PRIVATE_KEY)%')] private readonly string $privateKey,
+        #[Autowire('%env(VAPID_PUBLIC_KEY)%')] private readonly string $publicKey,
+        #[Autowire('%env(VAPID_SUBJECT)%')] private readonly string $subject,
+        private readonly PushSubscriptionRepository $subscriptions,
+        #[Autowire('%env(MERCURE_JWT)%')] private readonly string $token,
+        #[Autowire('%env(MERCURE_URL)%')] private readonly string $url,
+        private readonly ?HttpClientInterface $http = null,
     ) {
+    }
+
+    public function queue(Unlock $unlock): void
+    {
+        $this->pending[] = $unlock;
     }
 
     /**
      * @throws \Doctrine\DBAL\Exception
      * @throws \JsonException
      */
-    public function publish(Unlock $unlock): void
+    public function flush(): void
+    {
+        $pending = $this->pending;
+        $this->pending = [];
+        foreach ($pending as $unlock) {
+            $this->publish($unlock);
+        }
+    }
+
+    /**
+     * @throws \Doctrine\DBAL\Exception
+     * @throws \JsonException
+     */
+    private function publish(Unlock $unlock): void
     {
         $message = json_encode($unlock, JSON_THROW_ON_ERROR);
         if ($this->url !== '') {
