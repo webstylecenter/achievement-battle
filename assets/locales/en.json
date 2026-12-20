@@ -1,6 +1,13 @@
 {
     "settings": "Battle settings",
     "dashboard": "Dashboard",
+    "sendTest": "Send test notification",
+    "testInfo": "Send a Web Push test to this browser only.",
+    "testing": "Sending…",
+    "testSubscribe": "Enable notifications on the dashboard in this browser first. If already enabled, turn them off and on again.",
+    "testAccepted": "The push service accepted the test. Check your device for the notification.",
+    "testFailed": "Could not send the test. Check your session, subscription and server push settings.",
+    "testLimit": "Too many requests. Wait a minute before trying again.",
     "alerts": "Notifications",
     "logout": "Sign out",
     "saving": "Saving…",

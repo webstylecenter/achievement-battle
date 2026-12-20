@@ -4,27 +4,18 @@ declare(strict_types=1);
 
 namespace AchievementBattle\Battle\Provider;
 
-use AchievementBattle\Battle\Dto\Response\BattleResponse;
-use AchievementBattle\Battle\Mapper\BattleMapper;
-use AchievementBattle\Repositories\GameRepository;
-use AchievementBattle\Service\BattleApplicationService;
-use AchievementBattle\Service\ConsoleAchievementService;
-use AchievementBattle\Service\MonthlyBattleService;
+use AchievementBattle\Service\BattleCache;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
 use Override;
-use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\RequestStack;
 
-/** @implements ProviderInterface<BattleResponse> */
+/** @implements ProviderInterface<JsonResponse> */
 final readonly class BattleProvider implements ProviderInterface
 {
-    public function __construct(
-        private BattleApplicationService $battle,
-        private ConsoleAchievementService $console,
-        private GameRepository $games,
-        private BattleMapper $mapper,
-        private MonthlyBattleService $monthly,
-    ) {
+    public function __construct(private BattleCache $cache, private RequestStack $requests)
+    {
     }
 
     /**
@@ -34,14 +25,22 @@ final readonly class BattleProvider implements ProviderInterface
      * @throws \RuntimeException
      * @throws \Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException
      * @throws \Symfony\Component\Serializer\Exception\ExceptionInterface
+     * @throws \Psr\Cache\InvalidArgumentException
+     * @throws \Symfony\Component\Lock\Exception\LockAcquiringException
+     * @throws \Symfony\Component\Lock\Exception\LockConflictedException
      */
     #[Override]
-    public function provide(Operation $operation, array $uriVariables = [], array $context = []): BattleResponse
+    public function provide(Operation $operation, array $uriVariables = [], array $context = []): JsonResponse
     {
-        $snapshot = $this->battle->cachedSnapshot() ?? throw new ServiceUnavailableHttpException();
+        $entry = $this->cache->get();
+        $response = JsonResponse::fromJsonString($entry->json);
+        $response->headers->set('Cache-Control', 'private, no-cache, must-revalidate');
+        $response->setEtag($entry->etag, true);
+        $request = $this->requests->getCurrentRequest();
+        if ($request !== null) {
+            $response->isNotModified($request);
+        }
 
-        $snapshot = $this->monthly->enrich($snapshot);
-
-        return $this->mapper->response($this->games->covers(), $this->console->enrich($snapshot));
+        return $response;
     }
 }

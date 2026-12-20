@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AchievementBattle\Command;
 
+use AchievementBattle\Service\BattleCache;
 use AchievementBattle\Service\RecordStore;
 use Doctrine\DBAL\Connection;
 use RuntimeException;
@@ -15,11 +16,16 @@ use Symfony\Component\Lock\LockFactory;
 #[AsCommand('battle:import', 'Import a legacy var directory without Steam calls or notifications')]
 final readonly class ImportCommand
 {
-    public function __construct(private RecordStore $cache, private Connection $db, private LockFactory $locks)
-    {
+    public function __construct(
+        private RecordStore $cache,
+        private Connection $db,
+        private BattleCache $dashboard,
+        private LockFactory $locks,
+    ) {
     }
 
     /**
+     * @throws \Psr\Cache\InvalidArgumentException
      * @throws \Doctrine\DBAL\Exception
      * @throws \JsonException
      * @throws \RuntimeException
@@ -67,6 +73,9 @@ final readonly class ImportCommand
             return $count;
         });
 
+        if ($count > 0) {
+            $this->dashboard->invalidate();
+        }
         $io->success(sprintf('Imported %d new records. Existing records were retained.', $count));
 
         return 0;

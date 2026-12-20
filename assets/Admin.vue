@@ -2,6 +2,7 @@
 import { t } from './i18n'
 import LanguageSwitch from './components/LanguageSwitch.vue'
 import { onMounted, onUnmounted, ref } from 'vue'
+import TestNotification from './components/TestNotification.vue'
 import GameManager from './components/GameManager.vue'
 const config = ref(null)
 const status = ref('')
@@ -10,7 +11,7 @@ async function refresh() {
     config.value = await response.json()
 }
 function currentSection() {
-    return ['#images', '#games'].includes(location.hash) ? location.hash.slice(1) : 'steam'
+    return ['#images', '#games', '#alerts'].includes(location.hash) ? location.hash.slice(1) : 'steam'
 }
 const section = ref(currentSection())
 function navigate() {
@@ -51,7 +52,7 @@ async function save(form) {
         <div class="admin-layout">
             <nav class="sections" :aria-label="t('settings')">
                 <a
-                    v-for="key in ['steam', 'images', 'games']"
+                    v-for="key in ['steam', 'images', 'games', 'alerts']"
                     :key="key"
                     :href="'#' + key"
                     :aria-current="section === key ? 'page' : undefined"
@@ -60,6 +61,7 @@ async function save(form) {
             </nav>
             <section>
                 <GameManager v-if="section === 'games'" :token="config.token" />
+                <TestNotification v-else-if="section === 'alerts'" :token="config.token" />
                 <template v-else>
                     <p role="status">{{ t(status) }}</p>
                     <form action="/api/admin/settings" method="post" @submit.prevent="save($event.target)">

@@ -17,3 +17,4 @@
 /config/schema.json
 /test-results/
 /playwright-report/
+/var/lock/

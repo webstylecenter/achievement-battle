@@ -16,15 +16,28 @@ const players = computed(() => displayPlayers(data.value?.players ?? [], platfor
 const history = computed(() => (data.value ? filteredMonthlyHistory(data.value, platform.value) : []))
 const messages = ref([])
 let stream
-onMounted(async () => {
+let timer
+let etag
+let loading = false
+async function refresh() {
+    if (loading || document.hidden) return
+    loading = true
     try {
-        const response = await fetch('/api/battle', { cache: 'no-store' })
+        const response = await fetch('/api/battle', {
+            cache: 'no-cache',
+            headers: etag ? { 'If-None-Match': etag } : {},
+        })
+        if (response.status === 304 && data.value) return
         if (!response.ok) throw Error('noData')
+        const version = response.headers.get('ETag')
+        if (version && etag === version) return
         const { snapshot, hub, pushKey: key } = await response.json()
         if (snapshot.players?.length !== 2) throw Error('two')
+        etag = version
+        error.value = ''
         pushKey.value = key ?? null
         data.value = snapshot
-        if (hub) {
+        if (hub && !stream) {
             const url = new URL(hub, location.origin)
             url.searchParams.set('topic', 'urn:battle:achievements')
             stream = new EventSource(url)
@@ -35,10 +48,23 @@ onMounted(async () => {
             }
         }
     } catch (e) {
-        error.value = e.message
+        if (!data.value) error.value = e.message
+    } finally {
+        loading = false
     }
+}
+onMounted(() => {
+    refresh()
+    timer = setInterval(refresh, 60000)
+    document.addEventListener('visibilitychange', refresh)
+    window.addEventListener('pageshow', refresh)
 })
-onUnmounted(() => stream?.close())
+onUnmounted(() => {
+    clearInterval(timer)
+    document.removeEventListener('visibilitychange', refresh)
+    window.removeEventListener('pageshow', refresh)
+    stream?.close()
+})
 </script>
 <template>
     <main>

@@ -188,3 +188,20 @@ Each domain declares API Platform operations in `Dto`. Request DTOs are deserial
 - `GET /api/admin/games?missing=true&ignored=false&page=1` filters original Steam thumbnails independently of overrides. Add `name` for a partial title match.
 - `POST /api/admin/settings` and `POST /api/admin/games/{id}` require the admin session, multipart data and the `X-CSRF-Token` header.
 - `POST /api/subscriptions` and `DELETE /api/subscriptions` accept a JSON push subscription with endpoint and keys.
+
+## Dashboard cache and Web Push tests
+
+Before the first request or job, give PHP-FPM and the sync user access to the shared locks and cache. On a single Ubuntu host run the following as the deployment and sync user, replacing `www-data` if needed.
+
+```bash
+mkdir -p var/lock var/cache
+sudo setfacl -Rm "u:$(id -un):rwX,u:www-data:rwX" var/lock var/cache
+sudo setfacl -dRm "u:$(id -un):rwX,u:www-data:rwX" var/lock var/cache
+php bin/console doctrine:migrations:migrate -n
+php bin/console cache:clear
+php bin/console cache:pool:clear cache.app
+```
+
+Steam and PlayStation sync replace the serialized dashboard in the shared Symfony cache.app pool. The first request after import, an admin change or eviction rebuilds it. Run a Steam sync after changing exclusions. Clear the app pool when deploying changes to the response format, public keys or configuration. Cache expiry is bounded by the next Amsterdam midnight, the PlayStation stale threshold and one hour. All processes must share the same production cache directory and environment. The browser revalidates with an ETag when opening the dashboard, returning to it and every minute while visible. A 304 saves the transfer of an unchanged body.
+
+Enable notifications from the dashboard, then open Admin → Notifications in the same browser. The test uses the saved subscription for that browser only. Acceptance by the push service does not confirm delivery by the device.

@@ -7,6 +7,7 @@ namespace AchievementBattle\Admin\Processor;
 use AchievementBattle\Admin\Dto\Request\GameRequest;
 use AchievementBattle\Admin\Mapper\GameMapper;
 use AchievementBattle\Repositories\GameRepository;
+use AchievementBattle\Service\BattleCache;
 use AchievementBattle\Service\EditGuard;
 use AchievementBattle\Shared\Dto\Response\StatusResponse;
 use ApiPlatform\Metadata\Operation;
@@ -18,6 +19,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 final readonly class GameProcessor implements ProcessorInterface
 {
     public function __construct(
+        private BattleCache $dashboard,
         private GameRepository $games,
         private EditGuard $guard,
         private GameMapper $mapper,
@@ -26,6 +28,9 @@ final readonly class GameProcessor implements ProcessorInterface
 
     /**
      * @param GameRequest $data
+     * @throws \Psr\Cache\InvalidArgumentException
+     * @throws \Symfony\Component\Lock\Exception\LockAcquiringException
+     * @throws \Symfony\Component\Lock\Exception\LockConflictedException
      * @throws \Doctrine\DBAL\Exception
      * @throws \Random\RandomException
      * @throws \RuntimeException
@@ -48,6 +53,7 @@ final readonly class GameProcessor implements ProcessorInterface
         $game = $this->games->byId($id) ?? throw new NotFoundHttpException();
         $this->mapper->apply($game, $data);
         $this->games->save();
+        $this->dashboard->invalidate();
 
         return new StatusResponse();
     }
