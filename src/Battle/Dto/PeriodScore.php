@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AchievementBattle\Battle\Dto;
 
-final readonly class MonthScore
+final readonly class PeriodScore
 {
     public function __construct(
         public int $ends_at,

@@ -23,7 +23,7 @@ final class Player
         public float $hours_played = 0,
         public int $lifetime_achievement_count = 0,
         public int $lifetime_completed_games = 0,
-        public int $monthly_achievement_count = 0,
+        public int $period_achievement_count = 0,
         public string $name = '',
         public ?int $playtime_minutes = null,
         public string $profile_url = '',

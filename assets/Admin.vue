@@ -3,6 +3,7 @@ import { t } from './i18n'
 import LanguageSwitch from './components/LanguageSwitch.vue'
 import { onMounted, onUnmounted, ref } from 'vue'
 import TestNotification from './components/TestNotification.vue'
+import ShowdownSettings from './components/ShowdownSettings.vue'
 import GameManager from './components/GameManager.vue'
 const config = ref(null)
 const status = ref('')
@@ -11,7 +12,9 @@ async function refresh() {
     config.value = await response.json()
 }
 function currentSection() {
-    return ['#images', '#games', '#alerts'].includes(location.hash) ? location.hash.slice(1) : 'steam'
+    return ['#showdown', '#images', '#games', '#alerts'].includes(location.hash)
+        ? location.hash.slice(1)
+        : 'steam'
 }
 const section = ref(currentSection())
 function navigate() {
@@ -29,10 +32,14 @@ async function save(form) {
             body: new FormData(form),
             headers: { 'X-CSRF-Token': config.value.token },
         })
+        if (section.value === 'showdown' && result.status === 400) {
+            status.value = 'invalidGame'
+            return
+        }
         if (!result.ok || result.redirected) throw Error()
-        form.reset()
+        if (section.value !== 'showdown') form.reset()
         await refresh()
-        status.value = 'saved'
+        status.value = section.value === 'showdown' ? 'showdownSaved' : 'saved'
     } catch {
         status.value = 'failed'
     }
@@ -52,7 +59,7 @@ async function save(form) {
         <div class="admin-layout">
             <nav class="sections" :aria-label="t('settings')">
                 <a
-                    v-for="key in ['steam', 'images', 'games', 'alerts']"
+                    v-for="key in ['steam', 'showdown', 'images', 'games', 'alerts']"
                     :key="key"
                     :href="'#' + key"
                     :aria-current="section === key ? 'page' : undefined"
@@ -113,26 +120,35 @@ async function save(form) {
                                 :name="field.key"
                                 :value="field.value"
                             />
-                            <h2>{{ t('images') }}</h2>
-                            <p>{{ t('imageInfo') }}</p>
-                            <div class="fields">
-                                <div v-for="{ url, key, name } in config.portraits" :key="key">
-                                    <img :src="url" alt="" />
-                                    <label
-                                        >{{ name
-                                        }}<input
-                                            type="file"
-                                            :name="'portrait_' + key"
-                                            accept="image/png,image/webp,image/jpeg"
-                                    /></label>
-                                    <label
-                                        ><input type="checkbox" :name="'reset_portrait_' + key" />
-                                        {{ t('restore') }}</label
-                                    >
+                            <ShowdownSettings
+                                v-if="section === 'showdown'"
+                                :saving="status === 'saving'"
+                                :settings="config.showdown"
+                            />
+                            <template v-else>
+                                <h2>{{ t('images') }}</h2>
+                                <p>{{ t('imageInfo') }}</p>
+                                <div class="fields">
+                                    <div v-for="{ url, key, name } in config.portraits" :key="key">
+                                        <img :src="url" alt="" />
+                                        <label
+                                            >{{ name
+                                            }}<input
+                                                type="file"
+                                                :name="'portrait_' + key"
+                                                accept="image/png,image/webp,image/jpeg"
+                                        /></label>
+                                        <label
+                                            ><input type="checkbox" :name="'reset_portrait_' + key" />
+                                            {{ t('restore') }}</label
+                                        >
+                                    </div>
                                 </div>
-                            </div>
+                            </template>
                         </div>
-                        <button :disabled="status === 'saving'">{{ t('saveSettings') }}</button>
+                        <button v-if="section !== 'showdown'" :disabled="status === 'saving'">
+                            {{ t('saveSettings') }}
+                        </button>
                     </form>
                 </template>
             </section>

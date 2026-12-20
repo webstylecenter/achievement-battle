@@ -197,11 +197,20 @@ test('Yearly showdown includes the current month and keeps older months visible'
             json: {
                 snapshot: {
                     players: [
-                        { key: 'a', name: 'Alice', monthly_achievement_count: 7 },
-                        { key: 'b', name: 'Bob', monthly_achievement_count: 3 },
+                        { key: 'a', name: 'Alice', period_achievement_count: 9 },
+                        { key: 'b', name: 'Bob', period_achievement_count: 11 },
                     ],
-                    monthly_competition: { starts_at: Date.parse('2026-02-01T00:00:00+01:00') / 1000 },
-                    monthly_history: [
+                    period_competition: {
+                        period: 'year',
+                        history: 'month',
+                        starts_at: Date.parse('2026-01-01T00:00:00+01:00') / 1000,
+                        ends_at: Date.parse('2027-01-01T00:00:00+01:00') / 1000,
+                    },
+                    period_history: [
+                        {
+                            starts_at: Date.parse('2026-02-01T00:00:00+01:00') / 1000,
+                            players: { a: 7, b: 3 },
+                        },
                         {
                             starts_at: Date.parse('2026-01-01T00:00:00+01:00') / 1000,
                             players: { a: 2, b: 8 },
@@ -219,7 +228,7 @@ test('Yearly showdown includes the current month and keeps older months visible'
     await expect(page.locator('#monthly-range')).toHaveText('1 Jan 2026 – 31 Dec 2026')
     await expect(page.locator('#monthly-left-count')).toHaveText('9')
     await expect(page.locator('#monthly-right-count')).toHaveText('11')
-    await expect(page.locator('#monthly-result')).toContainText('Bob leads this year by 2 achievements')
+    await expect(page.locator('#monthly-result')).toContainText('Bob leads by 2 achievements')
     await page.locator('#monthly-history-toggle').click()
     await expect(page.locator('.period-history-date')).toHaveText([
         'February 2026',
@@ -227,4 +236,50 @@ test('Yearly showdown includes the current month and keeps older months visible'
         'December 2025',
     ])
     await expect(page.locator('.period-history-left')).toHaveText(['7', '2', '50'])
+})
+
+test('Admin controls the showdown independently from the total', async ({ page }) => {
+    await page.goto('/admin/')
+    await page.locator('[name=_username]').fill('admin')
+    await page.locator('[name=_password]').fill('test-battle-only')
+    await page.getByText('Sign in').click()
+    await page.locator('a[href="#showdown"]').click()
+    const mode = page.locator('[name=mode]')
+    const save = async () => {
+        const response = page.waitForResponse(
+            (r) => r.url().endsWith('/api/admin/settings') && r.request().method() === 'POST',
+        )
+        await page.getByText('Save settings').click()
+        expect((await response).status()).toBe(200)
+        await expect(page.getByText(/Saved. Reload/)).toBeVisible()
+    }
+    await mode.selectOption('period')
+    await page.locator('[name=period]').selectOption('week')
+    await page.locator('[name=history]').selectOption('year')
+    await save()
+    await page.goto('/')
+    await expect(page.locator('#monthly-title')).toHaveText('Achievements this week')
+    await page.locator('#monthly-history-toggle').click()
+    await expect(page.locator('.period-history-heading')).toContainText('Yearly scores')
+    await page.goto('/admin/#showdown')
+    await mode.selectOption('hidden')
+    await save()
+    await page.goto('/')
+    await expect(page.locator('.counter')).toHaveText(['1', '2'])
+    await expect(page.locator('.hero .monthly-battle')).toHaveCount(0)
+    await page.goto('/admin/#showdown')
+    await mode.selectOption('game')
+    await page.locator('[type=search]').fill('Test game')
+    await page.getByRole('button', { name: 'Select', exact: true }).click()
+    await save()
+    await page.goto('/')
+    await expect(page.locator('#game-title')).toHaveText('Test game')
+    await expect(page.locator('.game-score span')).toHaveText(['1 / 3', '2 / 3'])
+    await expect(page.locator('.game-score progress').last()).toHaveJSProperty('value', 2)
+    await expect(page.locator('.game-score progress').last()).toHaveJSProperty('max', 3)
+    await page.goto('/admin/#showdown')
+    await mode.selectOption('period')
+    await page.locator('[name=period]').selectOption('year')
+    await page.locator('[name=history]').selectOption('month')
+    await save()
 })

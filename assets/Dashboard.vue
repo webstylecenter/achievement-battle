@@ -1,7 +1,7 @@
 <script setup>
 import { t } from './i18n'
 import { computed, ref, onMounted, onUnmounted } from 'vue'
-import { displayPlayers, filteredMonthlyHistory } from './battle'
+import { displayPlayers, filteredPeriodHistory } from './battle'
 import Hero from './components/Hero.vue'
 import BattleStatistics from './components/BattleStatistics.vue'
 import RecentGames from './components/RecentGames.vue'
@@ -13,7 +13,7 @@ const data = ref(null)
 const pushKey = ref(null)
 const error = ref('')
 const players = computed(() => displayPlayers(data.value?.players ?? [], platform.value))
-const history = computed(() => (data.value ? filteredMonthlyHistory(data.value, platform.value) : []))
+const history = computed(() => (data.value ? filteredPeriodHistory(data.value, platform.value) : []))
 const messages = ref([])
 let stream
 let timer

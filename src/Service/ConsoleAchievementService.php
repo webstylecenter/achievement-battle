@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace AchievementBattle\Service;
 
+use AchievementBattle\Admin\Enum\Period;
 use AchievementBattle\Battle\Dto\Achievement;
-use AchievementBattle\Battle\Dto\MonthScore;
+use AchievementBattle\Battle\Dto\PeriodScore;
 use AchievementBattle\Battle\Dto\PlatformScore;
 use AchievementBattle\Battle\Dto\PlayStationSync;
 use AchievementBattle\Battle\Dto\Player;
@@ -46,9 +47,9 @@ final class ConsoleAchievementService
         $lastSuccessTimes = [];
         $missingPlayers = [];
         $unknownSync = false;
-        $month = $snapshot->monthly_competition ?? null;
-        $monthStart = $month?->starts_at;
-        $monthEnd = $month?->ends_at;
+        $period = $snapshot->period_competition ?? null;
+        $periodStart = $period?->starts_at;
+        $periodEnd = $period?->ends_at;
         $competition = $snapshot->competition;
         $buckets = [];
 
@@ -68,12 +69,13 @@ final class ConsoleAchievementService
             $games = $import->accounts[$key]->playstation ?? null;
             $score = $this->consoleScore(
                 games: $games ?? [],
-                monthEnd: $monthEnd,
-                monthStart: $monthStart,
+                history: $period->history ?? Period::Month,
+                periodEnd: $periodEnd,
+                periodStart: $periodStart,
                 platform: 'playstation',
                 start: $start,
             );
-            $buckets[$key] = $score->monthBuckets;
+            $buckets[$key] = $score->periodBuckets;
             $score->imported = $games !== null;
             $sources['playstation'] = $score;
 
@@ -102,8 +104,8 @@ final class ConsoleAchievementService
             rare_percent: $this->points->rarePercent,
             size_threshold: $this->points->sizeThreshold,
         );
-        $history = $snapshot->monthly_history;
-        $snapshot->platform_monthly_histories = ['pc' => $history];
+        $history = $snapshot->period_history;
+        $snapshot->platform_period_histories = ['pc' => $history];
 
         $rows = [];
 
@@ -116,10 +118,10 @@ final class ConsoleAchievementService
                 $scores[$key] = $buckets[$key][$bucket] ?? 0;
             }
 
-            $rows[] = new MonthScore($row->ends_at, $scores, $row->starts_at);
+            $rows[] = new PeriodScore($row->ends_at, $scores, $row->starts_at);
         }
 
-        $snapshot->platform_monthly_histories['playstation'] = $rows;
+        $snapshot->platform_period_histories['playstation'] = $rows;
         $lastSuccess = $lastSuccessTimes === [] ? null : min($lastSuccessTimes);
         $snapshot->playstation_sync = new PlayStationSync(
             last_success_at: $lastSuccess !== null ? gmdate(DATE_ATOM, $lastSuccess) : null,
@@ -140,7 +142,7 @@ final class ConsoleAchievementService
             hours_played: $player->hours_played,
             lifetime_achievement_count: $player->lifetime_achievement_count,
             lifetime_completed_games: $player->lifetime_completed_games,
-            monthly_achievement_count: $player->monthly_achievement_count,
+            period_achievement_count: $player->period_achievement_count,
             playtime_minutes: $player->playtime_minutes,
             rare_achievements: $player->rare_achievements,
             rare_count: $player->rare_count ?? 0,
@@ -158,8 +160,9 @@ final class ConsoleAchievementService
      */
     private function consoleScore(
         array $games,
-        ?int $monthEnd,
-        ?int $monthStart,
+        Period $history,
+        ?int $periodEnd,
+        ?int $periodStart,
         string $platform,
         ?int $start,
     ): PlatformScore {
@@ -227,12 +230,12 @@ final class ConsoleAchievementService
                     );
 
                     if (
-                        $monthStart !== null
-                        && $monthEnd !== null
-                        && $unlockedAt >= $monthStart
-                        && $unlockedAt < $monthEnd
+                        $periodStart !== null
+                        && $periodEnd !== null
+                        && $unlockedAt >= $periodStart
+                        && $unlockedAt < $periodEnd
                     ) {
-                        $score->monthly_achievement_count++;
+                        $score->period_achievement_count++;
                     }
 
                     $date = (new DateTimeImmutable('@' . $unlockedAt))->setTimezone($timezone);
@@ -241,8 +244,8 @@ final class ConsoleAchievementService
                         $score->week_days[$localDay] = ($score->week_days[$localDay] ?? 0) + 1;
                     }
 
-                    $bucket = $date->modify('first day of this month')->setTime(0, 0, 0)->getTimestamp();
-                    $score->monthBuckets[$bucket] = ($score->monthBuckets[$bucket] ?? 0) + 1;
+                    $bucket = $history->start($date)->getTimestamp();
+                    $score->periodBuckets[$bucket] = ($score->periodBuckets[$bucket] ?? 0) + 1;
                 }
                 $rarity = $achievement->rarity_percentage;
 

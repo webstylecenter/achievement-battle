@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use AchievementBattle\Battle\Dto\Competition;
-use AchievementBattle\Battle\Dto\Month;
+use AchievementBattle\Battle\Dto\PeriodWindow;
 use AchievementBattle\Battle\Dto\Player;
 use AchievementBattle\Battle\Dto\Snapshot;
 use AchievementBattle\Service\AppConfig;
@@ -50,9 +50,9 @@ $store->import(json_encode($import, JSON_THROW_ON_ERROR), 'console-achievements'
 
 $snapshot = new Snapshot(
     competition: new Competition('all_time'),
-    monthly_competition: new Month($month->modify('+1 month')->getTimestamp(), $month->getTimestamp()),
-    monthly_history: [
-        new AchievementBattle\Battle\Dto\MonthScore(
+    period_competition: new PeriodWindow($month->modify('+1 month')->getTimestamp(), $month->getTimestamp()),
+    period_history: [
+        new AchievementBattle\Battle\Dto\PeriodScore(
             $month->getTimestamp(),
             ['left' => 0, 'right' => 0],
             $previous->getTimestamp(),
@@ -67,7 +67,7 @@ $snapshot = new Snapshot(
             key: 'left',
             lifetime_achievement_count: 10,
             lifetime_completed_games: 0,
-            monthly_achievement_count: 3,
+            period_achievement_count: 3,
             rare_achievements: [],
             recent_games: [],
         ),
@@ -79,7 +79,7 @@ $snapshot = new Snapshot(
             key: 'right',
             lifetime_achievement_count: 5,
             lifetime_completed_games: 0,
-            monthly_achievement_count: 1,
+            period_achievement_count: 1,
             rare_achievements: [],
             recent_games: [],
         ),
@@ -107,7 +107,7 @@ $right = $result->players[1]->platform_scores;
 if (
     $left['pc']->achievement_count !== 10
     || $left['playstation']->achievement_count !== 1
-    || $left['playstation']->monthly_achievement_count !== 1
+    || $left['playstation']->period_achievement_count !== 1
     || $left['playstation']->lifetime_completed_games !== 1
     || $left['playstation']->battle_points !== 25.0
     || count($left['playstation']->recent_achievements) !== 1
@@ -117,8 +117,8 @@ if (
     || array_sum($left['playstation']->unlock_days) !== 1
     || $right['playstation']->imported !== true
     || array_key_exists('xbox', $left)
-    || array_key_exists('xbox', $result->platform_monthly_histories)
-    || $result->platform_monthly_histories['playstation'][0]->players['left'] !== 0
+    || array_key_exists('xbox', $result->platform_period_histories)
+    || $result->platform_period_histories['playstation'][0]->players['left'] !== 0
     || $result->playstation_sync->stale !== false
 ) {
     throw new RuntimeException('PlayStation aggregation or legacy import support failed.');
