@@ -190,3 +190,41 @@ for (const locale of ['de-AT', 'nl-NL']) {
         })
     })
 }
+
+test('Yearly showdown includes the current month and keeps older months visible', async ({ page }) => {
+    await page.route('**/api/battle', (route) =>
+        route.fulfill({
+            json: {
+                snapshot: {
+                    players: [
+                        { key: 'a', name: 'Alice', monthly_achievement_count: 7 },
+                        { key: 'b', name: 'Bob', monthly_achievement_count: 3 },
+                    ],
+                    monthly_competition: { starts_at: Date.parse('2026-02-01T00:00:00+01:00') / 1000 },
+                    monthly_history: [
+                        {
+                            starts_at: Date.parse('2026-01-01T00:00:00+01:00') / 1000,
+                            players: { a: 2, b: 8 },
+                        },
+                        {
+                            starts_at: Date.parse('2025-12-01T00:00:00+01:00') / 1000,
+                            players: { a: 50, b: 0 },
+                        },
+                    ],
+                },
+            },
+        }),
+    )
+    await page.goto('/')
+    await expect(page.locator('#monthly-range')).toHaveText('1 Jan 2026 – 31 Dec 2026')
+    await expect(page.locator('#monthly-left-count')).toHaveText('9')
+    await expect(page.locator('#monthly-right-count')).toHaveText('11')
+    await expect(page.locator('#monthly-result')).toContainText('Bob leads this year by 2 achievements')
+    await page.locator('#monthly-history-toggle').click()
+    await expect(page.locator('.period-history-date')).toHaveText([
+        'February 2026',
+        'January 2026',
+        'December 2025',
+    ])
+    await expect(page.locator('.period-history-left')).toHaveText(['7', '2', '50'])
+})
