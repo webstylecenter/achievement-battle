@@ -18,8 +18,8 @@ final readonly class ImportCommand
 {
     public function __construct(
         private RecordStore $cache,
-        private Connection $db,
         private BattleCache $dashboard,
+        private Connection $db,
         private LockFactory $locks,
     ) {
     }

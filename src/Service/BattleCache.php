@@ -78,11 +78,14 @@ final readonly class BattleCache
      * @throws \Psr\Cache\InvalidArgumentException
      * @throws \Symfony\Component\Lock\Exception\LockAcquiringException
      * @throws \Symfony\Component\Lock\Exception\LockConflictedException
+     * @throws \RuntimeException
      */
     public function invalidate(): void
     {
         $lock = $this->lock();
-        $this->pool->deleteItem(self::KEY);
+        if (!$this->pool->deleteItem(self::KEY)) {
+            throw new \RuntimeException('Cannot invalidate the dashboard cache.');
+        }
     }
 
     /**

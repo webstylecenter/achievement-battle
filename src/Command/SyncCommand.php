@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace AchievementBattle\Command;
 
-use AchievementBattle\Service\BattleCache;
 use AchievementBattle\Service\BattleApplicationService;
+use AchievementBattle\Service\BattleCache;
 use AchievementBattle\Service\RecordStore;
 use RuntimeException;
 use Symfony\Component\Console\Attribute\Argument;
@@ -80,7 +80,9 @@ final readonly class SyncCommand
             throw new RuntimeException('Cannot read console import.');
         }
         $this->cache->import($json, 'console-achievements');
-        $this->dashboard->get(refresh: true);
+        if ($this->cache->records->modifiedAt('battle-snapshot') !== null) {
+            $this->dashboard->get(refresh: true);
+        }
         $io->success('PlayStation import complete.');
 
         return 0;

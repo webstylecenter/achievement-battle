@@ -126,6 +126,24 @@ test('Admin login, CSRF, filters, settings and image override', async ({ page })
     await expect(page).toHaveURL(/8091\/$/)
 })
 
+test('A returning dashboard revalidates the last version and renders changed scores', async ({ page }) => {
+    const source = await page.request.get('/api/battle')
+    const battle = await source.json()
+    let updated = false
+    await page.route('**/api/battle', async (route) => {
+        if (updated) {
+            expect(route.request().headers()['if-none-match']).toBe('"previous"')
+            battle.snapshot.players[0].platform_scores.pc.achievement_count = 17
+        }
+        await route.fulfill({ json: battle, headers: { ETag: updated ? '"updated"' : '"previous"' } })
+    })
+    await page.goto('/')
+    await expect(page.locator('.counter')).toHaveText(['1', '2'])
+    updated = true
+    await page.evaluate(() => window.dispatchEvent(new Event('pageshow')))
+    await expect(page.locator('.counter')).toHaveText(['17', '2'])
+})
+
 test('A live unlock displays the player, achievement and game', async ({ page }) => {
     await page.route('**/api/battle', async (route) => {
         const response = await route.fetch()
