@@ -190,19 +190,18 @@ test('Opening mid-sync retries until the new snapshot is ready without push', as
     await expect(page.locator('.counter')).toHaveText(['19', '2'], { timeout: 8000 })
 })
 
-test('A live unlock displays the player, achievement and game', async ({ page }) => {
-    await page.route('**/api/battle', async (route) => {
-        const response = await route.fetch()
-        const data = await response.json()
-        await route.fulfill({ json: { ...data, hub: '/events' } })
-    })
-    await page.route('**/events?*', (route) =>
-        route.fulfill({
+test('A live unlock displays the message and refreshes the score', async ({ page }) => {
+    const data = await (await page.request.get('/api/battle')).json()
+    await page.route('**/api/battle', (route) => route.fulfill({ json: { ...data, hub: '/events' } }))
+    await page.route('**/events?*', (route) => {
+        data.snapshot.players[0].platform_scores.pc.achievement_count = 29
+        return route.fulfill({
             contentType: 'text/event-stream',
             body: 'data: {"player":"Left","achievement":"Second","game":"Test game"}\n\n',
-        }),
-    )
+        })
+    })
     await page.goto('/')
+    await expect(page.locator('.counter')).toHaveText(['29', '2'])
     await expect(page.locator('.toasts article').first()).toHaveText('Left unlocked Second · Test game')
 })
 
