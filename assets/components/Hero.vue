@@ -1,13 +1,19 @@
 <script setup>
-import { t } from '../i18n'
-import LanguageSwitch from './LanguageSwitch.vue'
+import { language, selectLanguage, t } from '../i18n'
+import PushToggle from './PushToggle.vue'
 import { ref, computed, watch, onMounted } from 'vue'
 import { numberFormatter, dayFormatter, dateFormatter, reducedMotion } from '../battle'
 import PlatformSwitch from './PlatformSwitch.vue'
 import Fighter from './Fighter.vue'
 import MonthlyBattle from './MonthlyBattle.vue'
-const props = defineProps(['data', 'players', 'error', 'history'])
+const props = defineProps(['data', 'pushKey', 'players', 'error', 'history'])
 const platform = defineModel()
+const languages = ref(null)
+function changeLanguage(code) {
+    selectLanguage(code)
+    languages.value.open = false
+    languages.value.querySelector('summary').focus()
+}
 const progress = ref(0)
 const impact = ref(false)
 const confetti = ref(null)
@@ -39,7 +45,7 @@ watch(
                 function tick(now) {
                     progress.value = Math.min(1, Math.max(0, now - start) / (animate ? 2000 : 50)) ** 3
                     if (progress.value < 1) frame = requestAnimationFrame(tick)
-                    else if (animate && lead.value && props.data.sync?.initial_complete !== false)
+                    else if (animate && lead.value && props.data?.sync?.initial_complete !== false)
                         launchConfetti(winner.value.key)
                 }
                 frame = requestAnimationFrame(tick)
@@ -78,12 +84,63 @@ function launchConfetti(winnerKey) {
 <template>
     <section :class="{ impact }" class="hero" id="battle-hero" aria-labelledby="battle-title">
         <div class="battle-controls">
-            <PlatformSwitch
-                v-model="platform"
-                :players="data?.players ?? []"
-                :sync="data?.playstation_sync ?? {}"
-            />
-            <LanguageSwitch />
+            <button class="gear" popovertarget="preferences" :aria-label="t('settings')">
+                <svg
+                    width="24"
+                    height="24"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                >
+                    <path
+                        d="M10 2h4l.6 2.5 2 .9 2.3-1.3 2.8 3-1.4 2.2.7 1.8 2 .5v3l-2.5.6-.9 1.8 1.1 2-2.8 2.5-2.2-1.2-1.4.5L14 23h-4l-.6-2.5-2-.9-2.3 1.3-2.8-3 1.4-2.2-.7-1.8-2-.5v-3l2.5-.6.9-1.8-1.1-2L6.1 3.5l2.2 1.2 1.4-.5Z"
+                    />
+                    <circle cx="12" cy="12" r="3.5" />
+                </svg>
+            </button>
+            <div id="preferences" popover>
+                <PlatformSwitch
+                    v-model="platform"
+                    :players="data?.players ?? []"
+                    :sync="data?.playstation_sync ?? {}"
+                />
+                <details name="preferences" ref="languages">
+                    <summary id="language-toggle">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <circle cx="12" cy="12" r="10" />
+                            <ellipse cx="12" cy="12" rx="4" ry="10" />
+                            <path d="M2 12h20" />
+                        </svg>
+                        {{ t('language') }} <span class="current">{{ language.toUpperCase() }}</span>
+                    </summary>
+                    <div class="choices">
+                        <button
+                            v-for="(label, code) in { en: 'English', de: 'Deutsch' }"
+                            :key="code"
+                            :lang="code"
+                            :aria-pressed="language === code"
+                            @click="changeLanguage(code)"
+                        >
+                            {{ label }}
+                        </button>
+                    </div>
+                </details>
+                <details name="preferences">
+                    <summary id="notifications-toggle">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M5 10a7 7 0 0 1 14 0c0 5 2 5 2 7H3c0-2 2-2 2-7ZM10 21h4" />
+                        </svg>
+                        {{ t('alerts') }}
+                    </summary>
+                    <div class="push-settings">
+                        <PushToggle v-if="data" :push-key="pushKey" />
+                        <p v-else role="status">{{ t(error || 'checking') }}</p>
+                    </div>
+                </details>
+            </div>
         </div>
         <div class="versus-portraits" aria-hidden="true">
             <div class="portrait-panel portrait-panel-left">
@@ -105,7 +162,9 @@ function launchConfetti(winnerKey) {
         <div class="hero-backdrop"></div>
         <div class="hero-content">
             <p class="eyebrow">Achievement Battle</p>
-            <h1 id="battle-title">{{ players.map(player => player.short_name || player.name).join(' vs ') }}</h1>
+            <h1 id="battle-title">
+                {{ players.map((player) => player.short_name || player.name).join(' vs ') }}
+            </h1>
             <p class="hero-intro">{{ t('intro') }}</p>
             <p class="competition-note" id="competition-note">{{ data ? competitionNote : '' }}</p>
 
@@ -136,7 +195,7 @@ function launchConfetti(winnerKey) {
                 </template>
             </div>
             <MonthlyBattle
-                v-if="data && data.sync?.initial_complete !== false"
+                v-if="data?.monthly_competition && data.sync?.initial_complete !== false"
                 :players="players"
                 :progress="progress"
                 :history="history"

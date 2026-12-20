@@ -1,24 +1,83 @@
 <script setup>
 import { t } from '../i18n'
-import { reactive, ref, watch } from 'vue'
+import { onUnmounted, reactive, ref, watch } from 'vue'
 import GameImage from './GameImage.vue'
 const props = defineProps(['token'])
 const filters = reactive({ name: '', missing: false, ignored: false })
 const page = ref(1)
 const games = ref([])
 const status = ref('')
+const loading = ref(false)
+const hasNext = ref(false)
+const unavailable = reactive(new Map())
 let controller
+onUnmounted(() => controller?.abort())
+
+function thumbnail(game) {
+    return 'https://cdn.akamai.steamstatic.com/steam/apps/' + game.id + '/header.jpg'
+}
+function missing(game) {
+    return unavailable.get(game.id) ?? game.missing
+}
+async function check(game, signal) {
+    if (game.checked || game.missing || unavailable.has(game.id)) return
+    const image = new Image()
+    image.src = thumbnail(game)
+    try {
+        await image.decode()
+        unavailable.set(game.id, false)
+    } catch {
+        if (!signal.aborted && navigator.onLine) unavailable.set(game.id, true)
+    }
+}
+async function fetchPage(number, signal) {
+    const params = new URLSearchParams({ page: number })
+    if (filters.name) params.set('name', filters.name)
+    if (filters.ignored) params.set('ignored', 'true')
+    const response = await fetch('/api/admin/games?' + params, { signal })
+    if (!response.ok || response.redirected) throw Error()
+    return response.json()
+}
+// Check only unverified Steam headers, in small batches. Keep temporary CDN errors out of the database.
+async function findMissing(signal) {
+    const matches = []
+    const offset = (page.value - 1) * 25
+    for (let number = 1; ; number++) {
+        const batch = await fetchPage(number, signal)
+        for (let start = 0; start < batch.length; start += 5) {
+            signal.throwIfAborted()
+            const group = batch.slice(start, start + 5)
+            await Promise.all(group.map((game) => check(game, signal)))
+            signal.throwIfAborted()
+            matches.push(...group.filter(missing))
+            games.value = matches.slice(offset, offset + 25)
+            if (matches.length > offset + 25) return true
+        }
+        if (batch.length < 25) return false
+    }
+}
 async function load() {
     controller?.abort()
     controller = new AbortController()
-    const params = new URLSearchParams({ page: page.value })
-    for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value)
+    const { signal } = controller
+    loading.value = true
+    status.value = ''
+    games.value = []
+    hasNext.value = false
     try {
-        const response = await fetch('/api/admin/games?' + params, { signal: controller.signal })
-        if (!response.ok || response.redirected) throw Error()
-        games.value = await response.json()
-    } catch (e) {
-        if (e.name !== 'AbortError') status.value = 'loadError'
+        if (filters.missing) {
+            const next = await findMissing(signal)
+            if (!signal.aborted) hasNext.value = next
+        } else {
+            const batch = await fetchPage(page.value, signal)
+            if (signal.aborted) return
+            games.value = batch
+            hasNext.value = batch.length === 25
+        }
+    } catch {
+        if (!signal.aborted) status.value = 'loadError'
+    } finally {
+        if (!signal.aborted) loading.value = false
     }
 }
 watch(filters, () => (page.value = 1))
@@ -49,8 +108,8 @@ async function save(form) {
         <label><input v-model="filters.missing" type="checkbox" /> {{ t('missing') }}</label>
         <label><input v-model="filters.ignored" type="checkbox" /> {{ t('ignored') }}</label>
     </div>
-    <p role="status">{{ t(status) }}</p>
-    <p v-if="!games.length">{{ t('noGames') }}</p>
+    <p role="status">{{ t(loading && filters.missing ? 'checkingImages' : status) }}</p>
+    <p v-if="!loading && !status && !games.length">{{ t('noGames') }}</p>
     <form
         class="game"
         v-for="game in games"
@@ -59,13 +118,20 @@ async function save(form) {
         @submit.prevent="save($event.target)"
     >
         <GameImage
-            :src="game.cover || 'https://cdn.akamai.steamstatic.com/steam/apps/' + game.id + '/header.jpg'"
+            :src="game.cover || thumbnail(game)"
+            @error="!game.cover && unavailable.set(game.id, true)"
         />
         <div>
             <strong>{{ game.name }}</strong>
             <p>
                 #{{ game.id }} ·
-                {{ !game.checked ? t('unchecked') : game.missing ? t('missing') : t('available') }}
+                {{
+                    missing(game)
+                        ? t('missing')
+                        : game.checked || unavailable.has(game.id)
+                          ? t('available')
+                          : t('unchecked')
+                }}
             </p>
             <label><input type="checkbox" name="ignored" :checked="game.ignored" /> {{ t('ignore') }}</label>
         </div>
@@ -79,6 +145,6 @@ async function save(form) {
     </form>
     <nav>
         <button :disabled="page === 1" @click="page--">{{ t('previous') }}</button>{{ page
-        }}<button :disabled="games.length < 25" @click="page++">{{ t('next') }}</button>
+        }}<button :disabled="!hasNext" @click="page++">{{ t('next') }}</button>
     </nav>
 </template>

@@ -18,6 +18,7 @@
     "games": "Games",
     "search": "Search",
     "gameName": "Game name",
+    "checkingImages": "Checking Steam thumbnails…",
     "missing": "Missing Steam thumbnail",
     "available": "Steam thumbnail available",
     "ignored": "Ignored only",
