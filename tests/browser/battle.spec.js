@@ -71,12 +71,24 @@ test('Admin login, CSRF, filters, settings and image override', async ({ page })
     await expect(page.locator('a[href="/notifications"], a[href="/"]')).toHaveCount(0)
     await page.locator('a[href="#images"]').click()
     await expect(page.locator('input[type=file]').first()).toBeVisible()
-    await page.route('**/apps/10/header.jpg', (route) => route.fulfill({ status: 404 }))
+    await page.route('https://cdn.akamai.steamstatic.com/steam/apps/*/header.jpg', (route) => {
+        if (route.request().url().endsWith('/10/header.jpg')) return route.fulfill({ status: 404 })
+        return route.fulfill({ path: 'public/assets/fighters/left.webp', contentType: 'image/webp' })
+    })
     await page.locator('a[href="#games"]').click()
     await expect(page.locator('form[action$="/10"] img')).toHaveAttribute('src', '/assets/game-fallback.svg')
+    for (const id of [12, 1454400]) {
+        const image = page.locator(`form[action$="/${id}"] img`)
+        await image.scrollIntoViewIfNeeded()
+        await expect.poll(() => image.evaluate((img) => img.naturalWidth)).toBeGreaterThan(0)
+        await expect(image).toHaveAttribute(
+            'src',
+            `https://cdn.akamai.steamstatic.com/steam/apps/${id}/header.jpg`,
+        )
+    }
     await page.getByLabel('Missing Steam thumbnail').check()
-    await expect(page.locator('form.game')).toHaveCount(1)
-    await expect(page.locator('form.game')).toContainText('Test game')
+    await expect(page.locator('form.game strong')).toHaveText(['Test game'])
+    await expect(page.locator('form.game')).toHaveAttribute('action', '/api/admin/games/10')
     await page.getByLabel('Missing Steam thumbnail').uncheck()
     await page.getByLabel('Ignored only').check()
     await expect(page.locator('form.game')).toHaveCount(1)
