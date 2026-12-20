@@ -280,6 +280,7 @@ final readonly class SteamApiClient
      */
     private function retryDelay(int $attempt): void
     {
-        usleep(min(8000, max(500, $this->config->steamBatchDelayMilliseconds()) * 2 ** ($attempt - 1)) * 1000);
+        $milliseconds = max(500, $this->config->steamBatchDelayMilliseconds()) * 2 ** ($attempt - 1);
+        usleep((int) (min(8000, $milliseconds) * 1000));
     }
 }

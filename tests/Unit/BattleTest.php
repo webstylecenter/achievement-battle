@@ -160,7 +160,10 @@ final class BattleTest extends TestCase
             return new MockResponse(match (true) {
                 str_contains($url, 'ResolveVanityURL') => '{"response":{"success":1,"steamid":"123"}}',
                 str_contains($url, 'GetPlayerSummaries') => '{"response":{"players":[{"personaname":"Guest"}]}}',
-                str_contains($url, 'GetRecentlyPlayedGames') => '{"response":{}}',
+                str_contains($url, 'GetRecentlyPlayedGames') => '{"response":{"games":[
+                    {"appid":2677660,"name":"Indiana Jones","playtime_forever":7},
+                    {"appid":42,"playtime_forever":180}
+                ]}}',
                 str_contains($url, 'GetOwnedGames') => '{"response":{"games":[
                     {"appid":42,"name":"Test","playtime_forever":180}
                 ]}}',
@@ -189,12 +192,13 @@ final class BattleTest extends TestCase
             playtime: new PlaytimeHistory($this->store),
             store: $snapshots,
         );
-        self::assertSame(2, $application->refresh()->sync->processed_this_run);
+        self::assertSame(4, $application->refresh()->sync->processed_this_run);
         self::assertSame(0, $application->refresh()->sync->processed_this_run);
-        self::assertSame(2, $requests);
+        self::assertSame(4, $requests);
         self::assertSame(8.5, $this->store->globalPercentages(42)['first']);
         foreach ($application->cachedSnapshot()->players as $player) {
-            self::assertSame(1, $player->achievement_count);
+            self::assertSame(2, $player->achievement_count);
+            self::assertSame(2677660, $player->recent_games[0]->app_id);
             self::assertSame(0, $player->sync->pending_games);
             self::assertSame('first', $player->recent_achievements[0]->name);
         }

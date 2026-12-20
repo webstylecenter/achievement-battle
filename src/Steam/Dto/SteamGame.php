@@ -12,6 +12,7 @@ final readonly class SteamGame
         public ?string $name = null,
         public ?int $playtime_forever = null,
         public ?int $rtime_last_played = null,
+        public ?int $playtime_2weeks = null,
     ) {
     }
 
