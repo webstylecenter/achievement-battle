@@ -32,8 +32,10 @@ function select(key) {
 function navigate(event) {
     const options = [...menu.value.querySelectorAll('button')]
     const index = options.indexOf(document.activeElement)
-    if (event.key === 'Escape') select(platform.value)
-    else if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
+    if (event.key === 'Escape') {
+        event.preventDefault()
+        select(platform.value)
+    } else if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
         event.preventDefault()
         options[
             event.key === 'Home'

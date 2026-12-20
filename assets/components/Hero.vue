@@ -1,12 +1,13 @@
 <script setup>
 import { t } from '../i18n'
+import PushToggle from './PushToggle.vue'
 import LanguageSwitch from './LanguageSwitch.vue'
 import { ref, computed, watch, onMounted } from 'vue'
 import { numberFormatter, dayFormatter, dateFormatter, reducedMotion } from '../battle'
 import PlatformSwitch from './PlatformSwitch.vue'
 import Fighter from './Fighter.vue'
 import MonthlyBattle from './MonthlyBattle.vue'
-const props = defineProps(['data', 'players', 'error', 'history'])
+const props = defineProps(['pushKey', 'players', 'error', 'history'])
 const platform = defineModel()
 const progress = ref(0)
 const impact = ref(false)
@@ -78,12 +79,35 @@ function launchConfetti(winnerKey) {
 <template>
     <section :class="{ impact }" class="hero" id="battle-hero" aria-labelledby="battle-title">
         <div class="battle-controls">
-            <PlatformSwitch
-                v-model="platform"
-                :players="data?.players ?? []"
-                :sync="data?.playstation_sync ?? {}"
-            />
-            <LanguageSwitch />
+            <button class="gear" popovertarget="preferences" :aria-label="t('settings')">
+                <svg
+                    width="24"
+                    height="24"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                >
+                    <path
+                        d="M10 2h4l.6 2.5 2 .9 2.3-1.3 2.8 3-1.4 2.2.7 1.8 2 .5v3l-2.5.6-.9 1.8 1.1 2-2.8 2.5-2.2-1.2-1.4.5L14 23h-4l-.6-2.5-2-.9-2.3 1.3-2.8-3 1.4-2.2-.7-1.8-2-.5v-3l2.5-.6.9-1.8-1.1-2L6.1 3.5l2.2 1.2 1.4-.5Z"
+                    />
+                    <circle cx="12" cy="12" r="3.5" />
+                </svg>
+            </button>
+            <div id="preferences" popover>
+                <div class="preference-row">
+                    {{ t('choosePlatform') }}
+                    <PlatformSwitch
+                        v-model="platform"
+                        :players="data?.players ?? []"
+                        :sync="data?.playstation_sync ?? {}"
+                    />
+                </div>
+                <div class="preference-row">{{ t('language') }}<LanguageSwitch /></div>
+                <PushToggle v-if="data" :push-key="pushKey" />
+            </div>
         </div>
         <div class="versus-portraits" aria-hidden="true">
             <div class="portrait-panel portrait-panel-left">
@@ -105,7 +129,9 @@ function launchConfetti(winnerKey) {
         <div class="hero-backdrop"></div>
         <div class="hero-content">
             <p class="eyebrow">Achievement Battle</p>
-            <h1 id="battle-title">{{ players.map(player => player.short_name || player.name).join(' vs ') }}</h1>
+            <h1 id="battle-title">
+                {{ players.map((player) => player.short_name || player.name).join(' vs ') }}
+            </h1>
             <p class="hero-intro">{{ t('intro') }}</p>
             <p class="competition-note" id="competition-note">{{ data ? competitionNote : '' }}</p>
 

@@ -10,6 +10,7 @@ import SharedGames from './components/SharedGames.vue'
 import AchievementScore from './components/AchievementScore.vue'
 const platform = ref('all')
 const data = ref(null)
+const pushKey = ref(null)
 const error = ref('')
 const players = computed(() => displayPlayers(data.value?.players ?? [], platform.value))
 const history = computed(() => (data.value ? filteredMonthlyHistory(data.value, platform.value) : []))
@@ -19,8 +20,9 @@ onMounted(async () => {
     try {
         const response = await fetch('/api/battle', { cache: 'no-store' })
         if (!response.ok) throw Error('noData')
-        const { snapshot, hub } = await response.json()
+        const { snapshot, hub, pushKey: key } = await response.json()
         if (snapshot.players?.length !== 2) throw Error('two')
+        pushKey.value = key ?? null
         data.value = snapshot
         if (hub) {
             const url = new URL(hub, location.origin)
@@ -40,7 +42,14 @@ onUnmounted(() => stream?.close())
 </script>
 <template>
     <main>
-        <Hero v-model="platform" :data="data" :players="players" :error="error" :history="history" />
+        <Hero
+            :push-key="pushKey"
+            v-model="platform"
+            :data="data"
+            :players="players"
+            :error="error"
+            :history="history"
+        />
         <template v-if="data">
             <BattleStatistics :players="players" :platform="platform" :competition="data.competition ?? {}" />
             <RecentGames :players="players" />
