@@ -4,20 +4,21 @@ declare(strict_types=1);
 
 namespace AchievementBattle\Service;
 
-use AchievementBattle\Battle\Dto\Month;
-use AchievementBattle\Battle\Dto\MonthScore;
-use AchievementBattle\Battle\Dto\MonthlyCounts;
-use AchievementBattle\Battle\Dto\MonthlyScores;
+use AchievementBattle\Admin\Enum\Period;
+use AchievementBattle\Battle\Dto\PeriodWindow;
+use AchievementBattle\Battle\Dto\PeriodScore;
+use AchievementBattle\Battle\Dto\PeriodCounts;
+use AchievementBattle\Battle\Dto\PeriodScores;
 use AchievementBattle\Battle\Dto\Snapshot;
 use AchievementBattle\Repositories\BattleUnlockRepository;
 use DateTimeImmutable;
 use DateTimeZone;
 use RuntimeException;
 
-final class MonthlyBattleService
+final class PeriodBattleService
 {
     private const TIMEZONE = 'Europe/Amsterdam';
-    private const CACHE_KEY = 'monthly-battle-summary-v3';
+    private const CACHE_KEY = 'period-battle-summary-v1';
 
     private readonly DateTimeZone $timezone;
 
@@ -38,19 +39,27 @@ final class MonthlyBattleService
      */
     public function enrich(Snapshot $snapshot): Snapshot
     {
-        $month = $this->monthWindow();
-        $scores = $this->monthlyScores($month, $snapshot);
+        $settings = $this->config->showdown();
+        $now = new DateTimeImmutable('now', $this->timezone);
+        $start = $settings->period->start($now);
+        $period = new PeriodWindow(
+            ends_at: $settings->period->next($start)->getTimestamp(),
+            starts_at: $start->getTimestamp(),
+            history: $settings->history,
+            period: $settings->period,
+        );
+        $scores = $this->periodScores($settings->history->start($now), $period, $snapshot);
         $players = $snapshot->players;
 
         foreach ($players as $player) {
             $key = $player->key;
             if ($key !== '') {
-                $player->monthly_achievement_count = $scores->counts[$key] ?? 0;
+                $player->period_achievement_count = $scores->counts[$key] ?? 0;
             }
         }
 
-        $snapshot->monthly_competition = $month;
-        $snapshot->monthly_history = $scores->history;
+        $snapshot->period_competition = $period;
+        $snapshot->period_history = $scores->history;
 
         return $snapshot;
     }
@@ -62,13 +71,16 @@ final class MonthlyBattleService
      * @throws \RuntimeException
      * @throws \Symfony\Component\Serializer\Exception\ExceptionInterface
      */
-    private function monthlyScores(Month $month, Snapshot $snapshot): MonthlyScores
+    private function periodScores(DateTimeImmutable $current, PeriodWindow $period, Snapshot $snapshot): PeriodScores
     {
         $players = $snapshot->players;
         $second = $players[1] ?? throw new RuntimeException('Second player is missing.');
         $createdAt = $second->account_created;
-        $signature = $this->sourceSignature($createdAt, $month->starts_at);
-        $cached = $this->cache->read(self::CACHE_KEY, MonthlyScores::class);
+        $signature = hash('sha256', serialize([
+            $createdAt, $current->getTimestamp(), $period, array_column($players, 'key'),
+            $this->config->excludedAppIds(), $this->cache->records->signature(),
+        ]));
+        $cached = $this->cache->read(self::CACHE_KEY, PeriodScores::class);
         if ($cached?->signature === $signature) {
             return $cached;
         }
@@ -84,13 +96,9 @@ final class MonthlyBattleService
                 continue;
             }
 
-            $stats = $this->countAchievements(
-                $month->ends_at,
-                $month->starts_at,
-                $playerKey,
-            );
+            $stats = $this->countAchievements($period, $playerKey);
 
-            $counts[$playerKey] = $stats->monthly;
+            $counts[$playerKey] = $stats->count;
             $buckets[$playerKey] = $stats->buckets;
 
             if ($playerKey === $second->key) {
@@ -100,60 +108,40 @@ final class MonthlyBattleService
 
         $history = $this->historyRows(
             $buckets,
-            $month->starts_at,
+            $current,
+            $period->history,
             $createdAt ?? $firstSecondPlayerUnlock,
         );
 
-        $scores = new MonthlyScores($counts, $history, $signature);
+        $scores = new PeriodScores($counts, $history, $signature);
         try {
             $this->cache->write(self::CACHE_KEY, $scores);
         } catch (\Doctrine\DBAL\Exception | \JsonException $exception) {
-            // A read-only web server can still return up-to-date monthly scores.
-            error_log('Could not cache monthly battle scores: ' . $exception->getMessage());
+            // A read-only web server can still return up-to-date period scores.
+            error_log('Could not cache period battle scores: ' . $exception->getMessage());
         }
 
         return $scores;
-    }
-
-    private function monthWindow(): Month
-    {
-        $start = (new DateTimeImmutable('now', $this->timezone))
-            ->modify('first day of this month')
-            ->setTime(0, 0, 0);
-        $end = $start->modify('+1 month');
-
-        return new Month($end->getTimestamp(), $start->getTimestamp());
-    }
-
-    /**
-     * @throws \Doctrine\DBAL\Exception
-     */
-    private function sourceSignature(?int $createdAt, int $monthStartTimestamp): string
-    {
-        return hash('sha256', serialize([
-            $monthStartTimestamp, $createdAt, $this->config->excludedAppIds(),
-            $this->cache->records->signature(),
-        ]));
     }
 
     /**
      * @throws \DateMalformedStringException
      * @throws \Doctrine\DBAL\Exception
      */
-    private function countAchievements(int $monthEnd, int $monthStart, string $playerKey): MonthlyCounts
+    private function countAchievements(PeriodWindow $period, string $playerKey): PeriodCounts
     {
-        $counts = new MonthlyCounts();
+        $counts = new PeriodCounts();
         foreach ($this->unlocks->unlockTimes($playerKey) as $unlockTime) {
             if ($counts->earliestUnlock === null || $unlockTime < $counts->earliestUnlock) {
                 $counts->earliestUnlock = $unlockTime;
             }
 
-            if ($unlockTime >= $monthStart && $unlockTime < $monthEnd) {
-                $counts->monthly++;
+            if ($unlockTime >= $period->starts_at && $unlockTime < $period->ends_at) {
+                $counts->count++;
             }
 
             $date = (new DateTimeImmutable('@' . $unlockTime))->setTimezone($this->timezone);
-            $bucket = $date->modify('first day of this month')->setTime(0, 0, 0)->getTimestamp();
+            $bucket = $period->history->start($date)->getTimestamp();
             $counts->buckets[$bucket] = ($counts->buckets[$bucket] ?? 0) + 1;
         }
 
@@ -162,28 +150,24 @@ final class MonthlyBattleService
 
     /**
      * @param array<string, array<int, int>> $buckets
-     * @return list<MonthScore>
+     * @return list<PeriodScore>
      * @throws \DateMalformedStringException
      */
-    private function historyRows(array $buckets, int $currentStart, ?int $origin): array
+    private function historyRows(array $buckets, DateTimeImmutable $current, Period $history, ?int $origin): array
     {
-        $current = (new DateTimeImmutable('@' . $currentStart))->setTimezone($this->timezone);
-        $first = $current->setDate((int) $current->format('Y'), 1, 1);
+        $first = $history->start(Period::Year->start($current));
         if ($origin !== null && $origin > 0 && $origin < $first->getTimestamp()) {
-            $originDate = (new DateTimeImmutable('@' . $origin))->setTimezone($this->timezone);
-            $first = $originDate->modify('first day of this month')->setTime(0, 0, 0);
+            $first = $history->start($current->setTimestamp($origin));
         }
 
         $rows = [];
-
-        for ($cursor = $current->modify('-1 month'); $cursor >= $first; $cursor = $cursor->modify('-1 month')) {
+        for ($cursor = $current; $cursor >= $first; $cursor = $cursor->modify('-1 ' . $history->value)) {
             $scores = [];
-
-            foreach ($buckets as $key => $months) {
-                $scores[$key] = $months[$cursor->getTimestamp()] ?? 0;
+            foreach ($buckets as $key => $counts) {
+                $scores[$key] = $counts[$cursor->getTimestamp()] ?? 0;
             }
 
-            $rows[] = new MonthScore($cursor->modify('+1 month')->getTimestamp(), $scores, $cursor->getTimestamp());
+            $rows[] = new PeriodScore($history->next($cursor)->getTimestamp(), $scores, $cursor->getTimestamp());
         }
 
         return $rows;

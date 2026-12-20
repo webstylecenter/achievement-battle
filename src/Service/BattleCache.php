@@ -17,7 +17,7 @@ use Symfony\Component\Serializer\SerializerInterface;
 
 final readonly class BattleCache
 {
-    private const string KEY = 'battle.response.v1';
+    private const string KEY = 'battle.response.v2';
 
     /** @param Closure(): BattleView $view */
     public function __construct(

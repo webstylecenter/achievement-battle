@@ -35,7 +35,7 @@ export function displayPlayers(players, currentPlatform) {
             completed_games: sum('completed_games'),
             lifetime_completed_games: sum('lifetime_completed_games'),
             games_with_achievements: sum('games_with_achievements'),
-            monthly_achievement_count: sum('monthly_achievement_count'),
+            period_achievement_count: sum('period_achievement_count'),
             hours_played: currentPlatform !== 'playstation' ? Number(sources.pc?.hours_played ?? 0) : 0,
             steam_achievements_per_hour: steamAchievementsPerHour(sources.pc),
             weekly_achievements_per_hour: sources.pc?.weekly_achievements_per_hour ?? null,
@@ -53,9 +53,9 @@ export function displayPlayers(players, currentPlatform) {
     })
 }
 
-export function filteredMonthlyHistory(data, currentPlatform) {
-    const history = data.platform_monthly_histories ?? {}
-    const pc = history.pc ?? data.monthly_history ?? []
+export function filteredPeriodHistory(data, currentPlatform) {
+    const history = data.platform_period_histories ?? {}
+    const pc = history.pc ?? data.period_history ?? []
     const playstation = history.playstation ?? []
 
     if (currentPlatform === 'playstation') {
@@ -87,22 +87,22 @@ export function battleLeftPercentage(leftScore, rightScore) {
     return Math.min(85, Math.max(15, proportional))
 }
 
-export function yearlyResultText(left, right, leftScore, rightScore) {
-    const resetTime = t('resetTime')
+export function periodResultText(period, left, right, leftScore, rightScore) {
+    const resetTime = t('reset_' + period)
 
     if (leftScore === 0 && rightScore === 0) {
-        return t('emptyYear') + resetTime
+        return t('emptyPeriod') + resetTime
     }
 
     if (leftScore === rightScore) {
-        return t('tieYear', { count: numberFormatter.format(leftScore) }) + resetTime
+        return t('tiePeriod', { count: numberFormatter.format(leftScore) }) + resetTime
     }
 
     const winner = leftScore > rightScore ? left : right
     const lead = Math.abs(leftScore - rightScore)
 
     return (
-        t(lead === 1 ? 'leadYearOne' : 'leadYear', {
+        t(lead === 1 ? 'leadPeriodOne' : 'leadPeriod', {
             name: winner.name,
             count: numberFormatter.format(lead),
         }) + resetTime

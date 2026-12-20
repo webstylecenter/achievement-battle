@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AchievementBattle\Service;
 
+use AchievementBattle\Admin\Enum\ShowdownMode;
 use AchievementBattle\Battle\Dto\Response\BattleResponse;
 use AchievementBattle\Battle\Mapper\BattleMapper;
 use AchievementBattle\Repositories\GameRepository;
@@ -13,10 +14,12 @@ final readonly class BattleView
 {
     public function __construct(
         private BattleApplicationService $battle,
+        private AppConfig $config,
         private ConsoleAchievementService $console,
+        private GameBattleService $gameBattle,
         private GameRepository $games,
         private BattleMapper $mapper,
-        private MonthlyBattleService $monthly,
+        private PeriodBattleService $period,
     ) {
     }
 
@@ -32,7 +35,15 @@ final readonly class BattleView
     {
         $snapshot = $this->battle->cachedSnapshot() ?? throw new ServiceUnavailableHttpException();
 
-        $snapshot = $this->monthly->enrich($snapshot);
+        $settings = $this->config->showdown();
+        if ($settings->mode === ShowdownMode::Period) {
+            $this->period->enrich($snapshot);
+        } elseif (
+            $settings->mode === ShowdownMode::Game && $settings->game !== null
+            && !isset($this->config->excludedAppIds()[$settings->game->id])
+        ) {
+            $snapshot->game_battle = $this->gameBattle->progress($settings->game, $snapshot);
+        }
 
         return $this->mapper->response($this->games->covers(), $this->console->enrich($snapshot));
     }

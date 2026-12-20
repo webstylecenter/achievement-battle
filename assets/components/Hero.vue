@@ -5,7 +5,8 @@ import { ref, computed, watch, onMounted } from 'vue'
 import { numberFormatter, dayFormatter, dateFormatter, reducedMotion } from '../battle'
 import PlatformSwitch from './PlatformSwitch.vue'
 import Fighter from './Fighter.vue'
-import YearlyBattle from './YearlyBattle.vue'
+import PeriodBattle from './PeriodBattle.vue'
+import GameBattle from './GameBattle.vue'
 const props = defineProps(['data', 'pushKey', 'players', 'error', 'history'])
 const platform = defineModel()
 const languages = ref(null)
@@ -194,12 +195,18 @@ function launchConfetti(winnerKey) {
                     />
                 </template>
             </div>
-            <YearlyBattle
-                v-if="data?.monthly_competition && data.sync?.initial_complete !== false"
+            <GameBattle
+                v-if="data?.game_battle && platform !== 'playstation'"
+                :game="data.game_battle"
+                :players="players"
+                :progress="progress"
+            />
+            <PeriodBattle
+                v-if="data?.period_competition && data.sync?.initial_complete !== false"
                 :players="players"
                 :progress="progress"
                 :history="history"
-                :month="data.monthly_competition"
+                :window="data.period_competition"
             />
             <div
                 class="winner-banner"

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace AchievementBattle\Admin\Dto;
 
+use AchievementBattle\Admin\Enum\Period;
 use AchievementBattle\Admin\Enum\Setting;
+use AchievementBattle\Admin\Enum\ShowdownMode;
 
 final class Preferences
 {
@@ -22,6 +24,33 @@ final class Preferences
     public function set(float $number, Setting $setting): void
     {
         $this->values[$setting->value] = (string) $setting->parse((string) $number);
+    }
+
+    public function showdown(): Showdown
+    {
+        return new Showdown(
+            game: isset($this->values['gameId'], $this->values['gameName'], $this->values['gameTotal'])
+                ? new FeaturedGame(
+                    (int) $this->values['gameId'],
+                    $this->values['gameName'],
+                    (int) $this->values['gameTotal'],
+                ) : null,
+            history: Period::tryFrom($this->values['history'] ?? '') ?? Period::Month,
+            mode: ShowdownMode::tryFrom($this->values['showdown'] ?? '') ?? ShowdownMode::Period,
+            period: Period::tryFrom($this->values['period'] ?? '') ?? Period::Year,
+        );
+    }
+
+    public function setShowdown(Showdown $showdown): void
+    {
+        $this->values['showdown'] = $showdown->mode->value;
+        $this->values['period'] = $showdown->period->value;
+        $this->values['history'] = $showdown->history->value;
+        if ($showdown->game !== null) {
+            $this->values['gameId'] = (string) $showdown->game->id;
+            $this->values['gameName'] = $showdown->game->name;
+            $this->values['gameTotal'] = (string) $showdown->game->total;
+        }
     }
 
     public function portrait(string $key, ?string $url): void

@@ -45,6 +45,7 @@
         display: block;
         text-transform: capitalize;
     }
+    select,
     input:not([type='checkbox']) {
         background: var(--panel-strong);
         color: white;

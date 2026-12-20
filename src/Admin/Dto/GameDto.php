@@ -6,8 +6,10 @@ namespace AchievementBattle\Admin\Dto;
 
 use AchievementBattle\Admin\Dto\Request\GameRequest;
 use AchievementBattle\Admin\Dto\Response\GameResponse;
+use AchievementBattle\Admin\Dto\Response\SteamChoice;
 use AchievementBattle\Admin\Processor\GameProcessor;
 use AchievementBattle\Admin\Provider\GameCollectionProvider;
+use AchievementBattle\Admin\Provider\SteamSearchProvider;
 use AchievementBattle\Entity\Game;
 use AchievementBattle\Shared\Dto\Response\StatusResponse;
 use ApiPlatform\Doctrine\Orm\Filter\ExactFilter;
@@ -41,6 +43,13 @@ use ApiPlatform\Metadata\QueryParameter;
                 castToNativeType: true,
             ),
         ],
+    ),
+    new GetCollection(
+        uriTemplate: '/admin/steam-search',
+        output: SteamChoice::class,
+        provider: SteamSearchProvider::class,
+        security: "is_granted('ROLE_ADMIN')",
+        parameters: ['term' => new QueryParameter(required: true)],
     ),
     new Post(
         uriTemplate: '/admin/games/{id}',

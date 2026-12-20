@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AchievementBattle\Admin\Dto\Response;
 
+use AchievementBattle\Admin\Dto\Showdown;
+
 final readonly class SettingsResponse
 {
     /**
@@ -16,6 +18,7 @@ final readonly class SettingsResponse
         public string $language,
         public string $logout,
         public array $portraits,
+        public Showdown $showdown,
         public string $token,
     ) {
     }

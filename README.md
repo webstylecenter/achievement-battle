@@ -13,7 +13,7 @@ php bin/console battle:import /srv/backups/achievement/var
 php bin/console battle:import /srv/backups/achievement/var
 ```
 
-The second pass should report zero new records. The importer skips existing keys, rolls back a failed batch, leaves source files intact and never contacts Steam. It handles battle snapshots, game names, achievement fingerprints, rarity data, failure and cooldown records, playtime samples and `import/console-achievements.json`. Monthly summaries are recomputed. The source documents live in `battle_record`. Each dated unlock has a separate row in `battle_unlock`. The game catalogue and subscriptions have their own tables. Keep `var/import` available to the Node importer, including the private PSN refresh token. It is not imported into SQL.
+The second pass should report zero new records. The importer skips existing keys, rolls back a failed batch, leaves source files intact and never contacts Steam. It handles battle snapshots, game names, achievement fingerprints, rarity data, failure and cooldown records, playtime samples and `import/console-achievements.json`. Period summaries are recomputed. The source documents live in `battle_record`. Each dated unlock has a separate row in `battle_unlock`. The game catalogue and subscriptions have their own tables. Keep `var/import` available to the Node importer, including the private PSN refresh token. It is not imported into SQL.
 
 4. Compare both counters, recent entries, platforms and exclusions with the old site. New installations exclude Cookie Clicker. The importer restores the exclusion list from the old snapshot when available. Review it before the first live sync. Test the dashboard without Steam credentials if needed.
 5. Switch the document root to the new release and start the new jobs. Retire `bin/refresh.php` and `public/api.php`. For rollback stop the new jobs, restore the previous release and preserved files and restart the old jobs. Never run both schedulers together.
@@ -134,7 +134,12 @@ GitHub Actions runs on pull requests and pushes to main. Chromium integration te
 
 Update the two `PlayerConfig` instances in `config/config.php`. Preserve each existing `key` during upgrades. Steam history, notifications and PlayStation imports use these identifiers. Change `displayName` and `shortName` freely. The first entry appears on the left and the second on the right. When migrating an old array configuration, copy the individual values into the new objects before importing your records.
 
-The default `BattleConfig` mode is `all_time`. To start at a player's Steam registration, supply `mode: 'player_created'` and `playerKey: 'left'`, replacing `left` with the configured key. For a fixed date use `date: '2024-01-01'` and `mode: 'date'`. Monthly boundaries in the API are Unix timestamps in seconds, with an exclusive end at the next Amsterdam midnight on the first day of a month.
+The default `BattleConfig` mode is `all_time`. To start at a player's Steam registration, supply `mode: 'player_created'` and `playerKey: 'left'`, replacing `left` with the configured key. For a fixed date use `date: '2024-01-01'` and `mode: 'date'`. The optional showdown below the main score is configured separately under `/admin/#showdown`.
+
+- Hide the showdown or choose a calendar week, month or year. The expandable history has its own interval and starts with the current period. The default is a calendar year with monthly history. Amsterdam midnight on Monday, the first of the month or 1 January starts a new period. API timestamps are in seconds with an exclusive end.
+- For a single Steam game, search by title and select the correct AppID. If there are no local matches, the admin searches the Steam Store. You can also search the store directly. Games without a confirmed achievement total and ignored games cannot be selected.
+- Each player’s bar shows all synced Steam unlocks divided by the same game total. Without a local player record the bar starts at zero. Normal Steam sync updates the scores. The game is hidden in PlayStation-only mode.
+- The dashboard API now uses `period_competition`, `period_achievement_count`, `period_history` and `platform_period_histories` in place of their monthly equivalents. Deploy the backend and rebuilt frontend together.
 
 With a start date enabled, the main score counts only achievements whose Steam unlock timestamp is on or after that date. Lifetime totals after exclusions remain visible lower on the page.
 

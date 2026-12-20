@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AchievementBattle\Admin\Dto\Request;
 
+use AchievementBattle\Admin\Enum\Period;
+use AchievementBattle\Admin\Enum\ShowdownMode;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\Serializer\Attribute\SerializedName;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -53,6 +55,11 @@ final readonly class SettingsRequest
         public bool $resetRight = false,
         #[SerializedName('portrait_right')]
         public ?UploadedFile $right = null,
+        #[Assert\Range(min: 1, max: 2147483647)]
+        public ?int $gameId = null,
+        public ?Period $history = null,
+        public ?ShowdownMode $mode = null,
+        public ?Period $period = null,
     ) {
     }
 }

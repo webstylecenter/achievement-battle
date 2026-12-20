@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AchievementBattle\Service;
 
 use AchievementBattle\Admin\Dto\Preferences;
+use AchievementBattle\Admin\Dto\Showdown;
 use AchievementBattle\Admin\Enum\Setting;
 use AchievementBattle\Battle\Dto\BattleConfig;
 use AchievementBattle\Battle\Dto\PlayerConfig;
@@ -69,6 +70,11 @@ final class AppConfig
     public function number(Setting $setting): float
     {
         return $setting->parse($this->envString($setting->value, (string) $setting->limits()->default));
+    }
+
+    public function showdown(): Showdown
+    {
+        return $this->preferences->showdown();
     }
 
     public function steamApiKey(): string

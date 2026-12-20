@@ -49,6 +49,7 @@ final readonly class SettingsMapper
             language: $this->config->steamLanguage(),
             logout: $logout,
             portraits: $portraits,
+            showdown: $this->config->showdown(),
             token: $token,
         );
     }

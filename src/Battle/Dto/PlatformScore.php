@@ -8,7 +8,7 @@ final class PlatformScore
 {
     /** @var array<int,int> */
     #[\Symfony\Component\Serializer\Attribute\Ignore]
-    public array $monthBuckets = [];
+    public array $periodBuckets = [];
 
     public function __construct(
         public int $achievement_count = 0,
@@ -19,7 +19,7 @@ final class PlatformScore
         public bool $imported = true,
         public int $lifetime_achievement_count = 0,
         public int $lifetime_completed_games = 0,
-        public int $monthly_achievement_count = 0,
+        public int $period_achievement_count = 0,
         public ?int $playtime_minutes = null,
         /** @var list<Achievement> */
         public array $rare_achievements = [],

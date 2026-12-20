@@ -45,6 +45,8 @@ final readonly class MultipartDecoder implements DecoderInterface
                 $name === 'ignored', $name === 'reset', str_starts_with($name, 'reset_portrait_')
                     => filter_var($raw, FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE)
                         ?? throw new NotEncodableValueException('Invalid checkbox.'),
+                $name === 'gameId' => filter_var($raw, FILTER_VALIDATE_INT) !== false
+                    ? (int) $raw : throw new NotEncodableValueException('Invalid Steam AppID.'),
                 default => $raw,
             };
         }
