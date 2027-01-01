@@ -195,18 +195,18 @@ function launchConfetti(winnerKey) {
                     />
                 </template>
             </div>
-            <GameBattle
-                v-if="data?.game_battle && platform !== 'playstation'"
-                :game="data.game_battle"
-                :players="players"
-                :progress="progress"
-            />
             <PeriodBattle
                 v-if="data?.period_competition && data.sync?.initial_complete !== false"
                 :players="players"
                 :progress="progress"
                 :history="history"
                 :window="data.period_competition"
+            />
+            <GameBattle
+                v-if="data?.game_battle && platform !== 'playstation'"
+                :game="data.game_battle"
+                :players="players"
+                :progress="progress"
             />
             <div
                 class="winner-banner"

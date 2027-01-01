@@ -152,6 +152,7 @@
     "displayMode": "Below the total score",
     "mode_hidden": "Hidden",
     "mode_period": "Calendar period",
+    "mode_year_game": "Yearly showdown + game showdown",
     "mode_game": "Game showdown",
     "field_period": "Main score",
     "field_history": "Expandable history",

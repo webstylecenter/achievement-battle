@@ -1,10 +1,11 @@
 <script setup>
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { t } from '../i18n'
 import GameImage from './GameImage.vue'
 
 const props = defineProps(['saving', 'settings'])
 const mode = ref(props.settings.mode)
+const includesGame = computed(() => mode.value === 'game' || mode.value === 'year_game')
 const game = ref(props.settings.game)
 const term = ref('')
 const choices = ref([])
@@ -21,7 +22,7 @@ watch(
 watch([term, remote, mode], ([query, steam], _, cleanup) => {
     choices.value = []
     status.value = ''
-    if (mode.value !== 'game' || !query.trim()) return
+    if (!includesGame.value || !query.trim()) return
 
     const controller = new AbortController()
     const timer = setTimeout(async () => {
@@ -60,7 +61,7 @@ function select(choice) {
     <label
         >{{ t('displayMode') }}
         <select name="mode" v-model="mode">
-            <option v-for="key in ['hidden', 'period', 'game']" :key="key" :value="key">
+            <option v-for="key in ['hidden', 'period', 'game', 'year_game']" :key="key" :value="key">
                 {{ t('mode_' + key) }}
             </option>
         </select>
@@ -78,7 +79,7 @@ function select(choice) {
         </div>
         <p>{{ t('resetInfo') }}</p>
     </template>
-    <template v-if="mode === 'game'">
+    <template v-if="includesGame">
         <div v-if="game" class="game">
             <GameImage
                 :src="
@@ -100,7 +101,7 @@ function select(choice) {
             <button type="button" @click="select(choice)">{{ t('choose') }}</button>
         </div>
     </template>
-    <button :disabled="saving || (mode === 'game' && (!game || !!term.trim()))">
+    <button :disabled="saving || (includesGame && (!game || !!term.trim()))">
         {{ t('saveSettings') }}
     </button>
 </template>
