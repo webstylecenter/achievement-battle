@@ -36,10 +36,12 @@ final readonly class BattleView
         $snapshot = $this->battle->cachedSnapshot() ?? throw new ServiceUnavailableHttpException();
 
         $settings = $this->config->showdown();
-        if ($settings->mode === ShowdownMode::Period) {
+        if ($settings->mode === ShowdownMode::Period || $settings->mode === ShowdownMode::YearAndGame) {
             $this->period->enrich($snapshot);
-        } elseif (
-            $settings->mode === ShowdownMode::Game && $settings->game !== null
+        }
+
+        if (
+            $settings->mode->includesGame() && $settings->game !== null
             && !isset($this->config->excludedAppIds()[$settings->game->id])
         ) {
             $snapshot->game_battle = $this->gameBattle->progress($settings->game, $snapshot);

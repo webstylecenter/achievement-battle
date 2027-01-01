@@ -9,4 +9,10 @@ enum ShowdownMode: string
     case Hidden = 'hidden';
     case Period = 'period';
     case Game = 'game';
+    case YearAndGame = 'year_game';
+
+    public function includesGame(): bool
+    {
+        return $this === self::Game || $this === self::YearAndGame;
+    }
 }

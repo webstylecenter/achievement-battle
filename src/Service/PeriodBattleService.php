@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AchievementBattle\Service;
 
 use AchievementBattle\Admin\Enum\Period;
+use AchievementBattle\Admin\Enum\ShowdownMode;
 use AchievementBattle\Battle\Dto\PeriodWindow;
 use AchievementBattle\Battle\Dto\PeriodScore;
 use AchievementBattle\Battle\Dto\PeriodCounts;
@@ -41,12 +42,13 @@ final class PeriodBattleService
     {
         $settings = $this->config->showdown();
         $now = new DateTimeImmutable('now', $this->timezone);
-        $start = $settings->period->start($now);
+        $unit = $settings->mode === ShowdownMode::YearAndGame ? Period::Year : $settings->period;
+        $start = $unit->start($now);
         $period = new PeriodWindow(
-            ends_at: $settings->period->next($start)->getTimestamp(),
+            ends_at: $unit->next($start)->getTimestamp(),
             starts_at: $start->getTimestamp(),
             history: $settings->history,
-            period: $settings->period,
+            period: $unit,
         );
         $scores = $this->periodScores($settings->history->start($now), $period, $snapshot);
         $players = $snapshot->players;

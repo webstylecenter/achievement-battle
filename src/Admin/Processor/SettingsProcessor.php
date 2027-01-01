@@ -6,7 +6,6 @@ namespace AchievementBattle\Admin\Processor;
 
 use AchievementBattle\Admin\Dto\Request\SettingsRequest;
 use AchievementBattle\Admin\Dto\Showdown;
-use AchievementBattle\Admin\Enum\ShowdownMode;
 use AchievementBattle\Admin\Mapper\SettingsMapper;
 use AchievementBattle\Service\BattleCache;
 use AchievementBattle\Service\EditGuard;
@@ -56,7 +55,7 @@ final readonly class SettingsProcessor implements ProcessorInterface
         if ($data->mode !== null) {
             $current = $preferences->showdown();
             $preferences->setShowdown(new Showdown(
-                game: $data->mode === ShowdownMode::Game ? $this->games->select($data->gameId) : $current->game,
+                game: $data->mode->includesGame() ? $this->games->select($data->gameId) : $current->game,
                 history: $data->history ?? $current->history,
                 mode: $data->mode,
                 period: $data->period ?? $current->period,
